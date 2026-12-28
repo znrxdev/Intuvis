@@ -1,0 +1,556 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/znrxdev/Intuvis/main/schemas/presentation.v1.schema.json",
+  "description": "Intuvis presentation contract version 1: standalone structural schema. Semantic and raw-input constraints are enforced independently by Core.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "title": {
+      "$ref": "#/$defs/title"
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/slide"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "title",
+    "slides"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(?![\\s\\S])"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 20000
+    },
+    "label": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 200
+    },
+    "lines": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "bounds": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "viewport": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "annotation": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "$ref": "#/$defs/lines"
+        },
+        "category": {
+          "enum": [
+            "note",
+            "compiler-example",
+            "runtime-example"
+          ]
+        },
+        "message": {
+          "$ref": "#/$defs/text"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
+        }
+      },
+      "required": [
+        "lines",
+        "category",
+        "message"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "category": {
+            "const": "note"
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "identifier"
+          ]
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "text": {
+          "$ref": "#/$defs/label"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "bounds"
+      ],
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "from": {
+          "$ref": "#/$defs/id"
+        },
+        "to": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "textElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "text"
+        },
+        "role": {
+          "enum": [
+            "heading",
+            "body",
+            "caption"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "role",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "codeElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "code"
+        },
+        "language": {
+          "enum": [
+            "csharp",
+            "text"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "language",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "diagramElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "diagram"
+        },
+        "viewport": {
+          "$ref": "#/$defs/viewport"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "viewport",
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false
+    },
+    "element": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/textElement"
+        },
+        {
+          "$ref": "#/$defs/codeElement"
+        },
+        {
+          "$ref": "#/$defs/diagramElement"
+        }
+      ]
+    },
+    "elementLayout": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "element"
+        },
+        "elementId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "kind",
+        "elementId"
+      ],
+      "additionalProperties": false
+    },
+    "stackLayout": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "stack"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layout"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "kind",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "splitLayout": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "split"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layout"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "ratio": {
+          "enum": [
+            "equal",
+            "wide-left",
+            "wide-right"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/elementLayout"
+        },
+        {
+          "$ref": "#/$defs/stackLayout"
+        },
+        {
+          "$ref": "#/$defs/splitLayout"
+        }
+      ]
+    },
+    "codeEmphasis": {
+      "type": "object",
+      "properties": {
+        "elementId": {
+          "$ref": "#/$defs/id"
+        },
+        "lines": {
+          "$ref": "#/$defs/lines"
+        }
+      },
+      "required": [
+        "elementId",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "nodeEmphasis": {
+      "type": "object",
+      "properties": {
+        "elementId": {
+          "$ref": "#/$defs/id"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "elementId",
+        "nodeId"
+      ],
+      "additionalProperties": false
+    },
+    "emphasis": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/codeEmphasis"
+        },
+        {
+          "$ref": "#/$defs/nodeEmphasis"
+        }
+      ]
+    },
+    "nodePosition": {
+      "type": "object",
+      "properties": {
+        "elementId": {
+          "$ref": "#/$defs/id"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "elementId",
+        "nodeId",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "visibleElementIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "emphasis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/emphasis"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "nodePositions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodePosition"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "visibleElementIds",
+        "emphasis"
+      ],
+      "additionalProperties": false
+    },
+    "slide": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/element"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "layout": {
+          "$ref": "#/$defs/layout"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "elements"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

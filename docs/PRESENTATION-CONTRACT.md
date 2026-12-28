@@ -1,18 +1,18 @@
 # Intuvis — Presentation Contract
 
-**Status:** Proposed v1 vocabulary for design review; no formal schema or runtime validator is implemented yet. The final versioned formal schema is an MVP release gate, not a post-MVP feature.
+**Status:** Implemented v1, frozen for MVP acceptance after the integrated vertical slices. The standalone [formal schema](../schemas/presentation.v1.schema.json), runtime Core validator, [authoring guide](AUTHORING-GUIDE.md), fixtures and independent standards-evaluator tests define and verify this version. This does not imply a public release has been published.
 
 ## Philosophy and versioning
 
 A presentation is UTF-8 JSON, independent of its producer. It contains data, not commands, program state, binding expressions, timers, or rendering code. An AI may author it; no part of the content requires AI.
 
-- Planned path: `schemas/presentation.v1.schema.json`. Use [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12), `$schema: "https://json-schema.org/draft/2020-12/schema"` in the *schema file*, and an immutable version-specific `$id` in a project-controlled namespace.
-- A presentation **instance** requires `schemaVersion: 1`. The application chooses its supported bundled contract by this integer; no lesson-supplied schema URLs, custom keywords, extension bags or network resolution. An editor may associate the local schema with lesson files independently.
-- Finalize the reviewed layout and state models through a vertical slice before freezing v1. Publish a machine-readable closed schema with reusable `$defs`, discriminated `oneOf` alternatives plus `const kind`, required fields, `additionalProperties: false`, types, enums, ranges and item/length limits. Do not publish this document as a completed schema.
+- Formal schema: [presentation.v1.schema.json](../schemas/presentation.v1.schema.json). Its dialect is [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12); its version-specific identifier is `https://raw.githubusercontent.com/znrxdev/Intuvis/main/schemas/presentation.v1.schema.json`. The identifier is an identity, not a fetch instruction; use the local schema from the matching checkout or distribution. The application does not retrieve this URL.
+- A presentation **instance** requires `schemaVersion: 1`. The application selects its implemented Core contract by this integer; the standalone schema shipped for authors is the corresponding structural specification. No lesson-supplied schema URLs, custom keywords, extension bags or network resolution. An editor may associate the local schema with lesson files independently.
+- The reviewed layout, node-position state model and rendering vertical slices are implemented. The frozen machine-readable schema uses reusable `$defs`, closed discriminated `oneOf` alternatives plus `const kind` where applicable, required fields, `additionalProperties: false`, types, enums, ranges and local item/length limits.
 - Keep the released schema, DTOs, validator, fixtures and authoring guide synchronized; strict unknown-field rejection means changes that old readers reject or that alter meaning require a new format version. Preserve documented v1 semantics. Explicit supported-version dispatch and tested adapters only when needed. Application version and schema version are distinct.
 - [System.Text.Json schema export](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/extract-schema) can assist inspection but is not a full JSON Schema evaluator or a substitute for authoring the contract.
 
-## Proposed document structure
+## Document structure
 
 All property names are case-sensitive camelCase. Unknown properties, duplicate object names, null values or missing required fields reject the document. No implicit type coercion. Numeric fields declared integers are finite integral values in the allowed range; canonical examples use ordinary integer tokens (no fractional truncation). JSON object property order has no meaning. Required ID/title strings cannot be whitespace or empty. Use stable case-sensitive ASCII identifiers 1–64 characters matching `^[a-zA-Z][a-zA-Z0-9_-]*$`. Standard string limits refer to Unicode code points, not UTF-16 code units, to match schema length semantics; the encoded input budget is measured in UTF-8 bytes.
 
@@ -41,7 +41,7 @@ A slide owns exactly one ordered collection of elements. Layout places those sam
 | Stack | `{"kind":"stack","children":[...]}` | Ordered vertical flow; app owns gap and spacing. |
 | Split | `{"kind":"split","children":[left,right],"ratio":"equal"}` | Two side-by-side regions when readable, otherwise left/top first vertical fallback. Ratio optional default "equal"; other presets "wide-left" / "wide-right" (2:1 / 1:2 when side by side). |
 
-Explicit composition must reference every element exactly once. No duplicate/missing leaves, circular references, named group references, nested data bindings or absolute global screen positions. Require nonempty stack (max 100 direct children), exactly two split children. Provisional max three nested group nodes from root to leaf; enforce depth and total nodes. A root leaf is valid. A slide with no layout defaults to a vertical stack of element refs. Hidden leaves collapse and empty groups collapse. If only one split region has visible content it takes full available width. At a narrower width, the visible split children retain reading order in vertical flow. The renderer uses native measurement, not authored breakpoint pixels. Unreachable or duplicate references are semantic errors, even if schema accepts their types.
+Explicit composition must reference every element exactly once. No duplicate/missing leaves, circular references, named group references, nested data bindings or absolute global screen positions. Require nonempty stack (max 100 direct children), exactly two split children. Maximum three nested group nodes from root to leaf; Core enforces depth and total nodes. A root leaf is valid. A slide with no layout defaults to a vertical stack of element refs. Hidden leaves collapse and empty groups collapse. If only one split region has visible content it takes full available width. At a narrower width, the visible split children retain reading order in vertical flow. The renderer uses native measurement, not authored breakpoint pixels. Unreachable or duplicate references are semantic errors, even if schema accepts their types.
 
 Example: heading above a code/diagram pair and caption below.
 
@@ -77,7 +77,7 @@ The renderer observes the resolved previous and target states. It infers finite 
 
 ### Illustrative complete document
 
-This is a small internally consistent design example, not yet run against the future Intuvis schema or player. A full eleven-beat reference fixture will be authored and checked during implementation.
+This complete example is checked against the formal v1 schema and the actual Core loader. For longer validated lessons see [enumerators.json](../samples/enumerators.json) and [water-cycle.json](../samples/water-cycle.json).
 
 ```json
 {
@@ -168,9 +168,9 @@ All cursor positions are absolute and all frame geometry fits the viewport; the 
 
 ## Validation and diagnostics
 
-Trust no document. Apply byte and depth limits before accepting input, sequentially parse strict JSON with duplicate-member rejection (`JsonDocumentOptions.AllowDuplicateProperties = false`, max depth, no comments/trailing commas), inspect root/version, then validate structural conformance against the versioned schema's rules. Use explicit allowlisted discriminator dispatch independent of property order, deserialize typed DTOs (disallow unmapped members, check required properties, nulls and collection entries), apply semantic checks, and atomically publish immutable validated model. Schema validation mechanism must be chosen during spike: closed typed structural checks proven equivalent through local schema parity tests (preferred minimal runtime) or a verified offline runtime validator with only bundled trusted schema resources. Formal schema required regardless. No remote schema/asset lookup.
+Trust no document. Apply byte and depth limits before accepting input, sequentially parse strict JSON with duplicate-member rejection (`JsonDocumentOptions.AllowDuplicateProperties = false`, max depth, no comments/trailing commas), inspect root/version, then validate structural conformance against the versioned schema's rules. Use explicit allowlisted discriminator dispatch independent of property order, read typed values explicitly from JsonDocument (reject unknown members and check required properties, nulls and collection entries), apply semantic checks, and atomically publish immutable validated model. The selected runtime mechanism is strict System.Text.Json parsing, closed typed structural checks in Core and semantic validation; there is no runtime JSON Schema evaluator dependency. The standalone formal schema is independently evaluated against known valid and invalid documents using pinned Python jsonschema 4.26.0 in [test-only parity tooling](../tests/schema-parity/README.md). That evaluator validates the schema against the Draft 2020-12 meta-schema, rejects remote references, parses numeric tokens exactly and verifies every complete authoring example and sample. The app does not invoke Python. The structural/semantic test corpus establishes tested parity, not a mathematical proof of equivalence for all future inputs. No remote schema/asset lookup.
 
-| Proposed initial limit | Value |
+| Enforced v1 limit | Value |
 |---|---|
 | Encoded document | 2 MiB UTF-8, optional UTF-8 BOM counted in budget and stripped only at start |
 | JSON nesting | 32 |
@@ -184,9 +184,9 @@ Trust no document. Apply byte and depth limits before accepting input, sequentia
 | Diagram nodes / edges per slide | 100 / 200 aggregated across its diagrams |
 | Annotation counts per code / per document | 100 / 2,000 |
 | Emphasis / position overrides per step | 100 / 100; bound aggregates by the document byte and total-step limits |
-| Diagnostics | 100 actionable items plus truncation summary |
+| Diagnostics | Bounded; current Core returns the first actionable import diagnostic rather than accumulating all errors |
 
-These are initial configurable implementation constants to validate using ordinary and hostile fixtures, not measured capacity. JSON Schema expresses local bounds/types and simple array uniqueness; Core ensures ID uniqueness, every layout leaf, aggregate counts, finite in-bounds geometry, cross references, correct typed targets and visibility, code line ranges, supported composition depth, and default resolution. Beware integer arithmetic overflow and duplicate properties before schema processing. Enforce limits before allocating visual controls. Use cancellation and request identity, avoid logging source or private paths. No claim of formal sandbox.
+These are implemented v1 resource limits, verified with ordinary and hostile inputs, not measured performance guarantees. They are not lesson-configurable. JSON Schema expresses local bounds/types and simple array uniqueness; Core ensures ID uniqueness, every layout leaf, aggregate counts, finite in-bounds geometry, cross references, correct typed targets and visibility, code line ranges, supported composition depth, and default resolution. Beware integer arithmetic overflow and duplicate properties before schema processing. Enforce limits before allocating visual controls. Use cancellation and request identity, avoid logging source or private paths. No claim of formal sandbox.
 
 Importer diagnostics and authored compiler/runtime annotations are separate:
 ```json
