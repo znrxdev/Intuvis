@@ -22,9 +22,10 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 
 1. Choose a subject and write or generate a document using the [authoring guide](docs/AUTHORING-GUIDE.md) and [v1 JSON Schema](schemas/presentation.v1.schema.json).
 2. Save the JSON locally and open it using the desktop application or its integrated play command.
-3. Navigate with Previous, Next and Restart, inspecting the examples at your own pace. Disable animations whenever preferred.
+3. Navigate with Previous, Continue, Next slide and Restart, or use the Left and Right arrows outside the code editor. Turn off presentation animations in Settings whenever preferred.
+4. Enter immersive mode from the top bar or with F11. Press Escape to return to the standard player without losing your place.
 
-## Implemented MVP capabilities
+## Implemented capabilities
 
 - Strict, bounded local JSON import from a file or explicit clipboard paste, with actionable validation diagnostics and preservation of the current deck after failed import.
 - Text, read-only C# code visualization with syntax highlighting, line numbers, annotations and highlighted ranges, plus directed diagrams.
@@ -33,6 +34,7 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 - Authored compiler-error and runtime-exception examples, not actual compiler/debugger output.
 - Renderer-owned slide/reveal/highlight transitions and diagram movement; persistent animation toggle.
 - Formal Draft 2020-12 schema, semantic validator, sample lessons and English authoring documentation.
+- Obsidian Violet Windows shell with a welcome view, slide and step progress, compact settings, and immersive mode.
 
 Not implemented or planned as MVP functionality: arbitrary code execution, a lesson editor, advanced animation timelines, integrations with AI providers, external assets, cloud accounts or telemetry.
 
@@ -75,11 +77,12 @@ If Intuvis.exe is already on PATH, use `intuvis play "C:\Lessons\lesson.json"`. 
 | src/Intuvis.Desktop/Motion | FrameTransition owns bounded visual effects and AnimationPreferences stores the user's setting. |
 | tests/Intuvis.Core.Tests | Independent unit tests and fixture corpus. |
 | tests/schema-parity | Independent Draft 2020-12 conformance tooling (development-only). |
-| docs | [Architecture](docs/ARCHITECTURE.md), [contract](docs/PRESENTATION-CONTRACT.md), [authoring guide](docs/AUTHORING-GUIDE.md), and [acceptance evidence](docs/ACCEPTANCE-REPORT.md). |
+| tests/desktop-acceptance | Isolated headless desktop behavior checks. |
+| docs | [Architecture](docs/ARCHITECTURE.md), [contract](docs/PRESENTATION-CONTRACT.md), [authoring guide](docs/AUTHORING-GUIDE.md), [design system](docs/DESIGN-SYSTEM.md) and [Windows visual acceptance](docs/VISUAL-ACCEPTANCE.md). |
 
 ## Project Status
 
-This development branch contains the experimental MVP implementation. See the acceptance report for verified behavior and remaining manual checks. There is no public release commitment. Intuvis is not intended to become a commercial product; there are no plans for Microsoft Store distribution or a public product launch.
+This development branch contains the Obsidian Violet redesign of the experimental MVP. See the [visual acceptance report](docs/VISUAL-ACCEPTANCE.md) for verified behavior, Windows captures and remaining checks.
 
 ## License
 
