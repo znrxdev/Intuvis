@@ -45,6 +45,45 @@ public sealed class ExplicitStepTests
         Assert.False(session.CanMovePrevious);
     }
 
+    [Fact]
+    public void DirectSelectionResolvesAnExactStepRegardlessOfNavigationHistory()
+    {
+        var root = Deck();
+        var second = Deck()["slides"]![0]!.DeepClone();
+        second["id"] = "second-slide";
+        root["slides"]!.AsArray().Add(second);
+        var document = ParserTests.Load(Encoding.UTF8.GetBytes(root.ToJsonString())).Document!;
+        var session = new PresentationSession(document);
+        var sequential = new PresentationSession(document);
+        while (sequential.MoveNext()) { }
+
+        Assert.True(session.MoveTo(1, 1));
+        Assert.Equal(sequential.Current, session.Current);
+        Assert.True(session.MoveTo(0, 0));
+        Assert.Empty(session.Current.Step.Emphasis);
+        Assert.False(session.Current.IsVisible("source"));
+        Assert.True(session.MoveTo(1, 0));
+        Assert.False(session.Current.IsVisible("source"));
+        Assert.True(session.MovePrevious());
+        Assert.True(session.Current.IsVisible("source"));
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(1, 0)]
+    [InlineData(0, -1)]
+    [InlineData(0, 2)]
+    [InlineData(0, 1)]
+    public void OutOfRangeAndUnchangedDirectTargetsLeaveTheSelectionIntact(int slide, int step)
+    {
+        var result = ParserTests.Load(Encoding.UTF8.GetBytes(Deck().ToJsonString()));
+        var session = new PresentationSession(result.Document!);
+        Assert.True(session.MoveNext());
+        var previous = session.Current;
+        Assert.False(session.MoveTo(slide, step));
+        Assert.Equal(previous, session.Current);
+    }
+
     [Theory]
     [InlineData("\"source\"", "\"missing\"")]
     [InlineData("\"visibleElementIds\":[\"source\"]", "\"visibleElementIds\":[\"source\",\"source\"]")]

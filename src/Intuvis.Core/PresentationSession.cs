@@ -33,13 +33,19 @@ public sealed class PresentationSession
         return true;
     }
 
-    public bool Restart()
+    public bool MoveTo(int slideIndex, int stepIndex)
     {
-        if (SlideIndex == 0 && StepIndex == 0) return false;
-        SlideIndex = 0;
-        StepIndex = 0;
+        if ((uint)slideIndex >= (uint)Document.Slides.Length ||
+            (uint)stepIndex >= (uint)Document.Slides[slideIndex].Steps.Length ||
+            (slideIndex, stepIndex) == (SlideIndex, StepIndex))
+            return false;
+
+        SlideIndex = slideIndex;
+        StepIndex = stepIndex;
         return true;
     }
+
+    public bool Restart() => MoveTo(0, 0);
 }
 
 public sealed record ResolvedState(Slide Slide, Step Step, int SlideIndex, int StepIndex)
