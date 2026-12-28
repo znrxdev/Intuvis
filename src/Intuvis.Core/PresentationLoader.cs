@@ -102,6 +102,7 @@ internal sealed partial class ContractReader(CancellationToken cancellationToken
         var id = Id(Required(value, "id", path), path + ".id");
         var title = String(Required(value,"title",path), path + ".title", PresentationLimits.TitleCodePoints, true);
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        _slideNodes = 0; _slideEdges = 0;
         var elements = ReadArray(Required(value,"elements",path), path + ".elements", 1, PresentationLimits.ElementsPerSlide, (item, itemPath) =>
         {
             if (++_elements > PresentationLimits.TotalElements) Fail("LIMIT_EXCEEDED", itemPath, "Too many elements in the document.");
@@ -155,6 +156,8 @@ internal sealed partial class ContractReader(CancellationToken cancellationToken
                         return ReadAnnotation(item,itemPath,lines.Length);
                     }) : [];
                 return new CodeElement(id,language,source,annotations);
+            case "diagram":
+                return ReadDiagram(value, path, id);
             default:
                 Fail("DOC_INVALID_VALUE",path+".kind","Unsupported presentation element kind.");
                 return null!;
@@ -183,44 +186,6 @@ internal sealed partial class ContractReader(CancellationToken cancellationToken
         var end = Integer(Required(value,"end",path),path+".end",1,PresentationLimits.SourceLines);
         if(start> end || end > lineCount) Fail("LINE_OUT_OF_RANGE",path,"Line range must be ordered and inside the normalized source.");
         return new(start,end);
-    }
-
-    private LayoutNode ReadLayout(JsonElement value,string path,Dictionary<string,PresentationElement> byId)
-    {
-        Fail("DOC_INVALID_VALUE",path,"Explicit layouts require the composition stage.");
-        return null!;
-    }
-
-    private Step ReadStep(JsonElement value,string path,Dictionary<string,PresentationElement> byId)
-    {
-        Object(value,path,["id","visibleElementIds","emphasis"],["nodePositions"]);
-        var id = Id(Required(value,"id",path),path+".id");
-        var visible = new HashSet<string>(StringComparer.Ordinal);
-        var visibleIds = ReadArray(Required(value,"visibleElementIds",path),path+".visibleElementIds",0,PresentationLimits.ElementsPerSlide,(item,itemPath) =>
-        {
-            var elementId = Id(item,itemPath);
-            if(!byId.ContainsKey(elementId)) Fail("STEP_UNKNOWN_ELEMENT",itemPath,"Visible element does not exist on this slide.");
-            Unique(visible,elementId,itemPath);
-            return elementId;
-        });
-        var targets = new HashSet<Emphasis>();
-        var emphasis = ReadArray(Required(value,"emphasis",path),path+".emphasis",0,PresentationLimits.EmphasisPerStep,(item,itemPath) =>
-        {
-            Object(item,itemPath,["elementId","lines"]);
-            var elementId = Id(Required(item,"elementId",itemPath),itemPath+".elementId");
-            if(!byId.TryGetValue(elementId,out var element) || !visible.Contains(elementId)) Fail("REF_MISSING",itemPath+".elementId","Emphasis must refer to a visible element.");
-            if(element is not CodeElement code) Fail("DOC_INVALID_VALUE",itemPath,"Code line emphasis requires a code element.");
-            var lineCount = ((CodeElement)element!).Source.Count(c => c == '\n') + 1;
-            Emphasis target = new CodeEmphasis(elementId, ReadLines(Required(item,"lines",itemPath),itemPath+".lines",lineCount));
-            if(!targets.Add(target)) Fail("DUPLICATE_ID",itemPath,"Duplicate emphasis target.");
-            return target;
-        });
-        if(value.TryGetProperty("nodePositions",out var positions))
-        {
-            RequireKind(positions,JsonValueKind.Array,path+".nodePositions");
-            if(positions.GetArrayLength()!=0) Fail("DOC_INVALID_VALUE",path+".nodePositions","Diagram position overrides require the diagram stage.");
-        }
-        return new(id,visibleIds,emphasis,[]);
     }
 
     private ImmutableArray<T> ReadArray<T>(JsonElement value,string path,int min,int max,Func<JsonElement,string,T> read)
@@ -364,4 +329,5 @@ internal sealed partial class ContractReader(CancellationToken cancellationToken
     [DoesNotReturn]
     private static void Fail(string code,string path,string message) => throw new ContractException(new(code,path,message));
 }
+
 

@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "title": "The water cycle",
+  "slides": [
+    {
+      "id": "intro",
+      "title": "Water moves around Earth",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "One journey through the water cycle"
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "Water continually moves among Earth's surface, atmosphere and underground reservoirs while changing physical state. This example follows one simplified pathway; the full cycle includes many other paths and stores."
+        },
+        {
+          "id": "caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "Use Next and Previous to follow each step. The diagram is an illustrative model, not a simulation of real weather."
+        }
+      ]
+    },
+    {
+      "id": "cycle",
+      "title": "From the surface to the atmosphere and back",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Follow a simplified path"
+        },
+        {
+          "id": "process",
+          "kind": "diagram",
+          "viewport": {
+            "width": 610,
+            "height": 340
+          },
+          "nodes": [
+            {
+              "id": "surface",
+              "text": "Surface water",
+              "bounds": {
+                "x": 20,
+                "y": 225,
+                "width": 150,
+                "height": 60
+              }
+            },
+            {
+              "id": "vapor",
+              "text": "Water vapor",
+              "bounds": {
+                "x": 20,
+                "y": 40,
+                "width": 150,
+                "height": 60
+              }
+            },
+            {
+              "id": "cloud",
+              "text": "Cloud droplets",
+              "bounds": {
+                "x": 440,
+                "y": 40,
+                "width": 150,
+                "height": 60
+              }
+            },
+            {
+              "id": "land",
+              "text": "Land / rivers",
+              "bounds": {
+                "x": 440,
+                "y": 225,
+                "width": 150,
+                "height": 60
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "evaporation",
+              "from": "surface",
+              "to": "vapor",
+              "label": "Evaporation"
+            },
+            {
+              "id": "condensation",
+              "from": "vapor",
+              "to": "cloud",
+              "label": "Condensation"
+            },
+            {
+              "id": "precipitation",
+              "from": "cloud",
+              "to": "land",
+              "label": "Precipitation"
+            },
+            {
+              "id": "runoff",
+              "from": "land",
+              "to": "surface",
+              "label": "Runoff / return"
+            }
+          ]
+        },
+        {
+          "id": "surface-caption",
+          "kind": "text",
+          "role": "body",
+          "text": "Liquid water collects at the surface. Heat can provide the energy needed for water to evaporate."
+        },
+        {
+          "id": "vapor-caption",
+          "kind": "text",
+          "role": "body",
+          "text": "Evaporation changes liquid water into water vapor. The vapor mixes into the atmosphere."
+        },
+        {
+          "id": "cloud-caption",
+          "kind": "text",
+          "role": "body",
+          "text": "As moist air cools, water vapor may condense into small liquid droplets; clouds can also contain ice crystals."
+        },
+        {
+          "id": "land-caption",
+          "kind": "text",
+          "role": "body",
+          "text": "Water returns to the surface as precipitation, such as rain or snow. Some water flows across land and some infiltrates into the ground."
+        },
+        {
+          "id": "return-caption",
+          "kind": "text",
+          "role": "body",
+          "text": "Runoff and river flow can bring water back to lakes and oceans. The pathway can repeat. Not every water molecule follows this same route."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "element",
+            "elementId": "process"
+          },
+          {
+            "kind": "element",
+            "elementId": "surface-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "vapor-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "cloud-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "land-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "return-caption"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "surface",
+          "visibleElementIds": [
+            "heading",
+            "process",
+            "surface-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "process",
+              "nodeId": "surface"
+            }
+          ]
+        },
+        {
+          "id": "vapor",
+          "visibleElementIds": [
+            "heading",
+            "process",
+            "vapor-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "process",
+              "nodeId": "vapor"
+            }
+          ]
+        },
+        {
+          "id": "cloud",
+          "visibleElementIds": [
+            "heading",
+            "process",
+            "cloud-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "process",
+              "nodeId": "cloud"
+            }
+          ]
+        },
+        {
+          "id": "land",
+          "visibleElementIds": [
+            "heading",
+            "process",
+            "land-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "process",
+              "nodeId": "land"
+            }
+          ]
+        },
+        {
+          "id": "return",
+          "visibleElementIds": [
+            "heading",
+            "process",
+            "return-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "process",
+              "nodeId": "surface"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

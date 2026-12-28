@@ -1,0 +1,880 @@
+{
+  "schemaVersion": 1,
+  "title": "Understanding IEnumerator<T> and foreach",
+  "slides": [
+    {
+      "id": "intro",
+      "title": "What does an enumerator do?",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "A sequence is not its cursor"
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "A collection holds items. An enumerator represents a traversal through a sequence. MoveNext advances the cursor and reports whether another item exists; Current reads the item at its current valid position."
+        },
+        {
+          "id": "goal",
+          "kind": "text",
+          "role": "caption",
+          "text": "Learning goal: explain how foreach reads the items in a List<int>, recognize common mistakes, and trace the movement one step at a time. All code and traces are illustrative; Intuvis does not execute them."
+        }
+      ]
+    },
+    {
+      "id": "foreach",
+      "title": "Reading a sequence with foreach",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "The familiar syntax"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nforeach (int value in values)\n{\n    Console.WriteLine(value);\n}",
+          "annotations": [
+            {
+              "lines": {
+                "start": 2,
+                "end": 2
+              },
+              "category": "note",
+              "message": "foreach retrieves each item in sequence."
+            },
+            {
+              "lines": {
+                "start": 4,
+                "end": 4
+              },
+              "category": "note",
+              "message": "The body receives the current value."
+            }
+          ]
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "The loop writes 10, 20 and 30 in order. You need not manage the enumerator yourself."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "wide-left",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "element",
+                "elementId": "body"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "manual",
+      "title": "An illustrative manual traversal",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "The mechanics behind a List<int> traversal"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nusing IEnumerator<int> e = values.GetEnumerator();\nwhile (e.MoveNext())\n{\n    Console.WriteLine(e.Current);\n}",
+          "annotations": [
+            {
+              "lines": {
+                "start": 2,
+                "end": 2
+              },
+              "category": "note",
+              "message": "Prepare the enumerator. The using declaration ensures disposal."
+            },
+            {
+              "lines": {
+                "start": 3,
+                "end": 3
+              },
+              "category": "note",
+              "message": "Advance and test whether an item exists."
+            },
+            {
+              "lines": {
+                "start": 5,
+                "end": 5
+              },
+              "category": "note",
+              "message": "Read Current only after a successful advance."
+            }
+          ]
+        },
+        {
+          "id": "prepare",
+          "kind": "text",
+          "role": "body",
+          "text": "GetEnumerator obtains a cursor initially before the first item."
+        },
+        {
+          "id": "advance",
+          "kind": "text",
+          "role": "body",
+          "text": "MoveNext returns true while a valid item is available and false when traversal ends."
+        },
+        {
+          "id": "read",
+          "kind": "text",
+          "role": "body",
+          "text": "Current reads the valid current item. This is a conceptual equivalent for this list, not a promise that all foreach loops compile to identical instructions."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "wide-left",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "stack",
+                "children": [
+                  {
+                    "kind": "element",
+                    "elementId": "prepare"
+                  },
+                  {
+                    "kind": "element",
+                    "elementId": "advance"
+                  },
+                  {
+                    "kind": "element",
+                    "elementId": "read"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "prepare",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "prepare"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 2,
+                "end": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "advance",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "advance"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 3,
+                "end": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "read",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "read"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 5,
+                "end": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trace",
+      "title": "Walk the collection",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Illustrative trace - code is not executed"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nusing IEnumerator<int> e = values.GetEnumerator();\nwhile (e.MoveNext())\n{\n    Console.WriteLine(e.Current);\n}",
+          "annotations": [
+            {
+              "lines": {
+                "start": 3,
+                "end": 3
+              },
+              "category": "note",
+              "message": "Advance before reading."
+            },
+            {
+              "lines": {
+                "start": 5,
+                "end": 5
+              },
+              "category": "note",
+              "message": "Read only if MoveNext returned true."
+            }
+          ]
+        },
+        {
+          "id": "collection",
+          "kind": "diagram",
+          "viewport": {
+            "width": 800,
+            "height": 260
+          },
+          "nodes": [
+            {
+              "id": "before",
+              "text": "Before",
+              "bounds": {
+                "x": 10,
+                "y": 155,
+                "width": 120,
+                "height": 60
+              }
+            },
+            {
+              "id": "item-1",
+              "text": "10",
+              "bounds": {
+                "x": 170,
+                "y": 155,
+                "width": 120,
+                "height": 60
+              }
+            },
+            {
+              "id": "item-2",
+              "text": "20",
+              "bounds": {
+                "x": 330,
+                "y": 155,
+                "width": 120,
+                "height": 60
+              }
+            },
+            {
+              "id": "item-3",
+              "text": "30",
+              "bounds": {
+                "x": 490,
+                "y": 155,
+                "width": 120,
+                "height": 60
+              }
+            },
+            {
+              "id": "after",
+              "text": "After",
+              "bounds": {
+                "x": 650,
+                "y": 155,
+                "width": 120,
+                "height": 60
+              }
+            },
+            {
+              "id": "cursor",
+              "text": "e",
+              "bounds": {
+                "x": 45,
+                "y": 75,
+                "width": 50,
+                "height": 40
+              }
+            },
+            {
+              "id": "owner",
+              "text": "Enumerator",
+              "bounds": {
+                "x": 10,
+                "y": 10,
+                "width": 125,
+                "height": 40
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "advance-1",
+              "from": "before",
+              "to": "item-1"
+            },
+            {
+              "id": "advance-2",
+              "from": "item-1",
+              "to": "item-2"
+            },
+            {
+              "id": "advance-3",
+              "from": "item-2",
+              "to": "item-3"
+            },
+            {
+              "id": "advance-4",
+              "from": "item-3",
+              "to": "after"
+            },
+            {
+              "id": "tracks",
+              "from": "owner",
+              "to": "cursor"
+            }
+          ]
+        },
+        {
+          "id": "before-caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "Before the first item: MoveNext has not been called. Current has no meaningful value."
+        },
+        {
+          "id": "first-caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "MoveNext returns true. Current is 10."
+        },
+        {
+          "id": "second-caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "MoveNext returns true. Current is 20."
+        },
+        {
+          "id": "third-caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "MoveNext returns true. Current is 30."
+        },
+        {
+          "id": "end-caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "MoveNext returns false. Enumeration is finished; Current has no meaningful value."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "equal",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "element",
+                "elementId": "collection"
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "elementId": "before-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "first-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "second-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "third-caption"
+          },
+          {
+            "kind": "element",
+            "elementId": "end-caption"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "initial",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "collection",
+            "before-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "collection",
+              "nodeId": "before"
+            }
+          ]
+        },
+        {
+          "id": "first",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "collection",
+            "first-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "collection",
+              "nodeId": "item-1"
+            },
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 5,
+                "end": 5
+              }
+            }
+          ],
+          "nodePositions": [
+            {
+              "elementId": "collection",
+              "nodeId": "cursor",
+              "x": 205,
+              "y": 75
+            }
+          ]
+        },
+        {
+          "id": "second",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "collection",
+            "second-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "collection",
+              "nodeId": "item-2"
+            },
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 5,
+                "end": 5
+              }
+            }
+          ],
+          "nodePositions": [
+            {
+              "elementId": "collection",
+              "nodeId": "cursor",
+              "x": 365,
+              "y": 75
+            }
+          ]
+        },
+        {
+          "id": "third",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "collection",
+            "third-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "collection",
+              "nodeId": "item-3"
+            },
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 5,
+                "end": 5
+              }
+            }
+          ],
+          "nodePositions": [
+            {
+              "elementId": "collection",
+              "nodeId": "cursor",
+              "x": 525,
+              "y": 75
+            }
+          ]
+        },
+        {
+          "id": "end",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "collection",
+            "end-caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "collection",
+              "nodeId": "after"
+            },
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 3,
+                "end": 3
+              }
+            }
+          ],
+          "nodePositions": [
+            {
+              "elementId": "collection",
+              "nodeId": "cursor",
+              "x": 685,
+              "y": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compiler",
+      "title": "A compile-time type mistake",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Authored compiler example (not compiled)"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nforeach (int value in values)\n{\n    string label = value;\n}",
+          "annotations": [
+            {
+              "lines": {
+                "start": 4,
+                "end": 4
+              },
+              "category": "compiler-example",
+              "message": "An int cannot implicitly become a string.",
+              "identifier": "CS0029"
+            }
+          ]
+        },
+        {
+          "id": "explanation",
+          "kind": "text",
+          "role": "body",
+          "text": "The declared type of label is string, but value has type int. A compiler would reject this assignment. Convert the number explicitly with value.ToString() when a textual representation is intended."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "wide-left",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "element",
+                "elementId": "explanation"
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "problem",
+          "visibleElementIds": [
+            "heading",
+            "source"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 4,
+                "end": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "explain",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "explanation"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 4,
+                "end": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "title": "Changing a list during enumeration",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Authored runtime exception example (not executed)"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nforeach (int value in values)\n{\n    values.Add(value);\n}",
+          "annotations": [
+            {
+              "lines": {
+                "start": 4,
+                "end": 4
+              },
+              "category": "runtime-example",
+              "message": "Adding to this list invalidates its enumerator. The next MoveNext throws InvalidOperationException.",
+              "identifier": "InvalidOperationException"
+            }
+          ]
+        },
+        {
+          "id": "explanation",
+          "kind": "text",
+          "role": "body",
+          "text": "The add operation changes List<T> while its enumerator is active. That change invalidates the enumerator; its next MoveNext throws. This behavior is specific to this collection, not a universal rule for every possible enumerable."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "wide-left",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "element",
+                "elementId": "explanation"
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "problem",
+          "visibleElementIds": [
+            "heading",
+            "source"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 4,
+                "end": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "explain",
+          "visibleElementIds": [
+            "heading",
+            "source",
+            "explanation"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 4,
+                "end": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alternative",
+      "title": "Modify the original list after enumeration",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Separate reading from writing"
+        },
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new List<int> { 10, 20, 30 };\nvar additions = new List<int>();\nforeach (int value in values)\n{\n    additions.Add(value);\n}\nvalues.AddRange(additions);",
+          "annotations": [
+            {
+              "lines": {
+                "start": 5,
+                "end": 5
+              },
+              "category": "note",
+              "message": "Collect the additions in another list."
+            },
+            {
+              "lines": {
+                "start": 7,
+                "end": 7
+              },
+              "category": "note",
+              "message": "Update the original only after its traversal ends."
+            }
+          ]
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "The original list remains unchanged during enumeration. AddRange runs only after the loop ends, so this example would produce 10, 20, 30, 10, 20, 30."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "heading"
+          },
+          {
+            "kind": "split",
+            "ratio": "wide-left",
+            "children": [
+              {
+                "kind": "element",
+                "elementId": "source"
+              },
+              {
+                "kind": "element",
+                "elementId": "body"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "summary",
+      "title": "What to remember",
+      "elements": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "role": "heading",
+          "text": "Advance first, then read"
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "foreach makes sequence traversal convenient. A List<T> enumerator starts before its first item. MoveNext advances; Current is meaningful only after a successful advance. Keep incompatible types out of assignments and avoid modifying a list while enumerating it."
+        },
+        {
+          "id": "table",
+          "kind": "code",
+          "language": "text",
+          "source": "Position      MoveNext      Current\nBefore first  not called    undefined\nFirst         true          10\nSecond        true          20\nThird         true          30\nAfter last    false         undefined"
+        },
+        {
+          "id": "caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "Use Previous or Restart to replay the authored visual states. Intuvis doesn't call IEnumerator.Reset, compile examples, or execute code."
+        }
+      ]
+    }
+  ]
+}
