@@ -17,6 +17,7 @@ namespace Intuvis.Desktop.Rendering;
 internal sealed class DiagramView : Control, IDisposable
 {
     private static readonly Pen EdgePen = new(PlayerTheme.TextMuted, 1.6);
+    private static readonly Pen ActiveEdgePen = new(PlayerTheme.AccentSecondary, 2);
     private static readonly Pen NodePen = new(PlayerTheme.TextMuted, 1.1);
     private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 2.4);
     private readonly DiagramElement _diagram;
@@ -105,7 +106,7 @@ internal sealed class DiagramView : Control, IDisposable
         if (_disposed) return;
 
         var viewport = new Rect(0, 0, Width, Height);
-        context.DrawRectangle(PlayerTheme.Canvas, null, viewport);
+        context.DrawRectangle(PlayerTheme.DiagramCanvas, null, viewport);
         using var clip = context.PushClip(viewport);
         DrawGrid(context, viewport);
 
@@ -114,9 +115,13 @@ internal sealed class DiagramView : Control, IDisposable
         foreach (var edge in _diagram.Edges)
         {
             var route = GetRoute(_rectangles[edge.From], _rectangles[edge.To], _edgeLanes[edge.Id]);
-            for (int i = 1; i < route.Length; i++)
-                context.DrawLine(EdgePen, route[i - 1], route[i]);
-            DrawArrow(context, route[^2], route[^1]);
+            DrawConnector(context, route, EdgePen);
+            double strength = Math.Max(EmphasisStrength(edge.From), EmphasisStrength(edge.To));
+            if (strength > 0)
+            {
+                using var opacity = context.PushOpacity(strength * 0.8);
+                DrawConnector(context, route, ActiveEdgePen);
+            }
             if (!string.IsNullOrWhiteSpace(edge.Label))
                 edgeLabels.Add((edge.Label, route.Length == 3 ? route[1] : LongestSegmentMidpoint(route)));
         }
@@ -131,11 +136,14 @@ internal sealed class DiagramView : Control, IDisposable
     {
         // Keep the background quiet, and cap drawing cost for large logical viewports.
         double spacing = Math.Max(24, Math.Sqrt(viewport.Width * viewport.Height / 500));
-        using var opacity = context.PushOpacity(0.48);
+        using var opacity = context.PushOpacity(0.58);
         for (double y = spacing / 2; y < viewport.Height; y += spacing)
             for (double x = spacing / 2; x < viewport.Width; x += spacing)
-                context.DrawEllipse(PlayerTheme.BorderStrong, null, new Point(x, y), 0.9, 0.9);
+                context.DrawEllipse(PlayerTheme.DiagramGrid, null, new Point(x, y), 1, 1);
     }
+
+    private double EmphasisStrength(string id) =>
+        Lerp(_previousEmphasis.Contains(id) ? 1 : 0, _emphasis.Contains(id) ? 1 : 0);
 
     private void DrawNode(DrawingContext context, DiagramNode node)
     {
@@ -143,7 +151,7 @@ internal sealed class DiagramView : Control, IDisposable
         bool highlighted = _emphasis.Contains(node.Id);
         bool hasText = rect.Width > 7 && rect.Height > 8;
         DrawNodeSurface(context, rect, PlayerTheme.SurfaceElevated, NodePen, 0.72);
-        double strength = Lerp(_previousEmphasis.Contains(node.Id) ? 1 : 0, highlighted ? 1 : 0);
+        double strength = EmphasisStrength(node.Id);
         if (strength > 0)
         {
             using var emphasisOpacity = context.PushOpacity(strength);
@@ -288,7 +296,14 @@ internal sealed class DiagramView : Control, IDisposable
         return distance >= 0 ? rect.Center + unit * distance : exit;
     }
 
-    private static void DrawArrow(DrawingContext context, Point from, Point tip)
+    private static void DrawConnector(DrawingContext context, Point[] route, Pen pen)
+    {
+        for (int i = 1; i < route.Length; i++)
+            context.DrawLine(pen, route[i - 1], route[i]);
+        DrawArrow(context, route[^2], route[^1], pen);
+    }
+
+    private static void DrawArrow(DrawingContext context, Point from, Point tip, Pen pen)
     {
         Vector segment = tip - from;
         if (segment.Length < 0.001) return;
@@ -296,8 +311,8 @@ internal sealed class DiagramView : Control, IDisposable
         var normal = new Vector(-u.Y, u.X);
         double length = Math.Min(10, segment.Length);
         var back = tip - u * length;
-        context.DrawLine(EdgePen, tip, back + normal * (length * 0.43));
-        context.DrawLine(EdgePen, tip, back - normal * (length * 0.43));
+        context.DrawLine(pen, tip, back + normal * (length * 0.43));
+        context.DrawLine(pen, tip, back - normal * (length * 0.43));
     }
 
     private static Point LongestSegmentMidpoint(Point[] route)
@@ -327,7 +342,7 @@ internal sealed class DiagramView : Control, IDisposable
         };
         double x = Math.Clamp(anchor.X - text.Width / 2, 4, Math.Max(4, Width - text.Width - 4));
         double y = Math.Clamp(anchor.Y - text.Height - 4, 2, Math.Max(2, Height - text.Height - 2));
-        context.DrawRectangle(PlayerTheme.Canvas, null,
+        context.DrawRectangle(PlayerTheme.DiagramCanvas, null,
             new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 4, 4);
         context.DrawText(text, new Point(x, y));
     }

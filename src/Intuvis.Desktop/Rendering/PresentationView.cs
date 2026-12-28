@@ -124,27 +124,32 @@ internal sealed class PresentationView : IDisposable
         var view = new DiagramView(diagram, state, prior, changed);
         if (changed) AddEffect(view.SetProgress, PlayerTheme.DiagramMotionDuration);
         _resources.Add(view);
-        var stack = new StackPanel
-        {
-            Spacing = PlayerTheme.SpacingSm,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            MaxWidth = diagram.Viewport.Width + 2 * PlayerTheme.SpacingSm + 2
-        };
+        var stack = new StackPanel();
         stack.Children.Add(new Border
         {
-            Background = PlayerTheme.CodeSurface,
+            Background = PlayerTheme.SurfaceElevated,
             BorderBrush = PlayerTheme.BorderSubtle,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(PlayerTheme.CornerRadius),
-            Padding = new Thickness(PlayerTheme.SpacingSm),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingSm),
+            Child = new TextBlock
+            {
+                Text = "Diagram", Foreground = PlayerTheme.TextPrimary,
+                FontSize = PlayerTheme.CaptionSize, FontWeight = FontWeight.SemiBold
+            }
+        });
+        stack.Children.Add(new Border
+        {
+            Background = PlayerTheme.DiagramCanvas,
+            Padding = new Thickness(PlayerTheme.SpacingSm, PlayerTheme.SpacingMd),
             Child = new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height)
         });
-        stack.Children.Add(new Expander
+        var description = new Expander
         {
             Classes = { "diagram-description" },
             Header = "Diagram description",
             MinWidth = 0, MinHeight = 32,
             Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(PlayerTheme.SpacingSm),
             Content = new SelectableTextBlock
             {
@@ -155,8 +160,26 @@ internal sealed class PresentationView : IDisposable
                 LineHeight = PlayerTheme.CaptionSize * 1.55,
                 Foreground = PlayerTheme.Muted
             }
+        };
+        stack.Children.Add(new Border
+        {
+            Background = PlayerTheme.Surface,
+            BorderBrush = PlayerTheme.BorderSubtle,
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(PlayerTheme.SpacingXs),
+            Child = description
         });
-        return stack;
+        return new Border
+        {
+            Background = PlayerTheme.Surface,
+            BorderBrush = PlayerTheme.BorderSubtle,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(PlayerTheme.CornerRadius),
+            ClipToBounds = true,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = diagram.Viewport.Width + 2 * PlayerTheme.SpacingSm + 2,
+            Child = stack
+        };
     }
 
     // Exactly one finite clock drives all effects in the selected view.
@@ -236,9 +259,12 @@ internal sealed class ResponsiveSplitGrid : Grid
     protected override Size MeasureOverride(Size availableSize)
     {
         var availableWidth = Math.Max(0, availableSize.Width - ColumnSpacing);
-        var weight = _leftWeight + _rightWeight;
-        var stacked = availableWidth * _leftWeight / weight < _leftMinWidth ||
-            availableWidth * _rightWeight / weight < _rightMinWidth;
+        // Respect the authored ratio when both regions fit it. A wide visual
+        // may borrow space from the other region before the split has to stack.
+        var minimum = _leftMinWidth + _rightMinWidth;
+        if (_leftWeight > _rightWeight) minimum = Math.Max(minimum, 2 * _rightMinWidth);
+        if (_rightWeight > _leftWeight) minimum = Math.Max(minimum, 2 * _leftMinWidth);
+        var stacked = availableWidth < minimum;
         if (_stacked != stacked)
         {
             if (_stacked.HasValue) _onReflow();
@@ -246,8 +272,8 @@ internal sealed class ResponsiveSplitGrid : Grid
             ColumnDefinitions = stacked ? new ColumnDefinitions("*") :
                 new ColumnDefinitions
                 {
-                    new ColumnDefinition(new GridLength(_leftWeight, GridUnitType.Star)),
-                    new ColumnDefinition(new GridLength(_rightWeight, GridUnitType.Star))
+                    new ColumnDefinition(new GridLength(_leftWeight, GridUnitType.Star)) { MinWidth = _leftMinWidth },
+                    new ColumnDefinition(new GridLength(_rightWeight, GridUnitType.Star)) { MinWidth = _rightMinWidth }
                 };
             RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
             SetRow(_right, stacked ? 1 : 0);

@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -36,6 +38,11 @@ public static class PlayerTheme
     public static IBrush AccentHover { get; } = Brush("#C4B5FD");
     public static IBrush ErrorSurface { get; } = Brush("#39242D");
     public static IBrush ErrorPressed { get; } = Brush("#442736");
+    public static IBrush OverlayScrim { get; } = Brush("#AA0C0E14");
+    public static IBrush DiagramCanvas { get; } = Brush("#121421");
+    public static IBrush DiagramGrid { get; } = Brush("#4A4761");
+    public static IBrush NoteSurface { get; } = Brush("#192631");
+    public static IBrush WarningNoteSurface { get; } = Brush("#2A261F");
 
     // Compatibility names for renderers and existing views.
     public static IBrush Background => Canvas;
@@ -135,6 +142,8 @@ public static class PlayerTheme
             (nameof(Success), Success), (nameof(Warning), Warning), (nameof(Error), Error), (nameof(Information), Information),
             (nameof(CodeSurface), CodeSurface), (nameof(Focus), Focus), (nameof(AccentForeground), AccentForeground),
             (nameof(AccentHover), AccentHover), (nameof(ErrorSurface), ErrorSurface), (nameof(ErrorPressed), ErrorPressed),
+            (nameof(OverlayScrim), OverlayScrim), (nameof(DiagramCanvas), DiagramCanvas), (nameof(DiagramGrid), DiagramGrid),
+            (nameof(NoteSurface), NoteSurface), (nameof(WarningNoteSurface), WarningNoteSurface),
             (nameof(ReadingFont), ReadingFont), (nameof(CodeFont), CodeFont),
             (nameof(SpacingXs), SpacingXs), (nameof(SpacingSm), SpacingSm), (nameof(SpacingMd), SpacingMd),
             (nameof(SpacingLg), SpacingLg), (nameof(SpacingXl), SpacingXl),
@@ -224,6 +233,8 @@ public static class PlayerTheme
         AddVariant("chrome", Brushes.Transparent, TextSecondary, Brushes.Transparent, SurfaceInteractive, SurfaceElevated, TextPrimary);
         AddVariant("caption-close", Brushes.Transparent, TextSecondary, Brushes.Transparent, ErrorSurface, ErrorPressed, Error);
         AddVariant("danger", Brushes.Transparent, Error, Brushes.Transparent, ErrorSurface, ErrorPressed, Error);
+        AddVariant("explorer-open", AccentSurface, Accent, BorderSubtle, SurfaceInteractive, AccentSurface, Accent);
+        RegisterNavigationStyles(app);
         app.Styles.Add(new Style(s => s.OfType<Button>().Class("icon"))
         {
             Setters =
@@ -293,6 +304,89 @@ public static class PlayerTheme
                 });
             }
         }
+    }
+
+    private static void RegisterNavigationStyles(Application app)
+    {
+        var theme = new ControlTheme(typeof(ListBoxItem))
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.TemplateProperty, new FuncControlTemplate<ListBoxItem>((_, _) => new ContentPresenter
+                {
+                    Name = "PART_ContentPresenter",
+                    [!ContentPresenter.ContentProperty] = new TemplateBinding(ListBoxItem.ContentProperty),
+                    [!ContentPresenter.BackgroundProperty] = new TemplateBinding(ListBoxItem.BackgroundProperty),
+                    [!ContentPresenter.BorderBrushProperty] = new TemplateBinding(ListBoxItem.BorderBrushProperty),
+                    [!ContentPresenter.BorderThicknessProperty] = new TemplateBinding(ListBoxItem.BorderThicknessProperty),
+                    [!ContentPresenter.CornerRadiusProperty] = new TemplateBinding(ListBoxItem.CornerRadiusProperty),
+                    [!ContentPresenter.PaddingProperty] = new TemplateBinding(ListBoxItem.PaddingProperty),
+                    [!ContentPresenter.ForegroundProperty] = new TemplateBinding(ListBoxItem.ForegroundProperty),
+                    [!ContentPresenter.HorizontalContentAlignmentProperty] = new TemplateBinding(ListBoxItem.HorizontalContentAlignmentProperty),
+                    VerticalContentAlignment = VerticalAlignment.Center
+                })),
+                new Setter(ListBoxItem.FocusAdornerProperty, null)
+            }
+        };
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("lesson-choice"))
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.ThemeProperty, theme),
+                new Setter(ListBoxItem.BackgroundProperty, Brushes.Transparent),
+                new Setter(ListBoxItem.ForegroundProperty, TextSecondary),
+                new Setter(ListBoxItem.BorderBrushProperty, Brushes.Transparent),
+                new Setter(ListBoxItem.BorderThicknessProperty, new Thickness(1)),
+                new Setter(ListBoxItem.CornerRadiusProperty, new CornerRadius(ControlCornerRadius))
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("slide-choice"))
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.MinHeightProperty, 40d),
+                new Setter(ListBoxItem.PaddingProperty, new Thickness(SpacingSm, SpacingXs)),
+                new Setter(ListBoxItem.MarginProperty, new Thickness(0, 0, 2, SpacingXs)),
+                new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("step-choice"))
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.WidthProperty, 34d),
+                new Setter(ListBoxItem.HeightProperty, 28d),
+                new Setter(ListBoxItem.MarginProperty, new Thickness(0, 0, SpacingXs, 0)),
+                new Setter(ListBoxItem.PaddingProperty, default(Thickness)),
+                new Setter(ListBoxItem.FontSizeProperty, MetadataSize),
+                new Setter(ListBoxItem.FontWeightProperty, FontWeight.SemiBold),
+                new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
+                new Setter(ListBoxItem.BorderBrushProperty, BorderSubtle)
+            }
+        });
+        AddState("visited", AccentSurface, BorderStrong, AccentSecondary);
+        AddState(":pointerover", SurfaceInteractive, BorderStrong, TextPrimary);
+        AddState(":pressed", SurfaceElevated, AccentSecondary, Accent);
+        AddState(":selected", AccentSurface, AccentSecondary, Accent);
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("lesson-choice").Class(":focus-visible"))
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.BorderBrushProperty, Focus),
+                new Setter(ListBoxItem.BorderThicknessProperty, new Thickness(FocusThickness))
+            }
+        });
+
+        void AddState(string state, IBrush background, IBrush border, IBrush foreground) =>
+            app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("lesson-choice").Class(state))
+            {
+                Setters =
+                {
+                    new Setter(ListBoxItem.BackgroundProperty, background),
+                    new Setter(ListBoxItem.BorderBrushProperty, border),
+                    new Setter(ListBoxItem.ForegroundProperty, foreground)
+                }
+            });
     }
 
     private static Color ColorOf(IBrush brush) => ((ISolidColorBrush)brush).Color;

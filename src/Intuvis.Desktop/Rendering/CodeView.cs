@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AvaloniaEdit;
@@ -15,6 +17,7 @@ namespace Intuvis.Desktop.Rendering;
 // Immutable lesson data, rendered as selectable text. No compilation or execution.
 internal sealed class CodeView : Border, IDisposable
 {
+    private const double WrapBelowWidth = 520;
     private readonly TextEditor _editor;
     private readonly LineMarker _marker;
     private readonly MarkerMargin _gutter;
@@ -30,7 +33,6 @@ internal sealed class CodeView : Border, IDisposable
             ShowLineNumbers = true,
             LineNumbersForeground = PlayerTheme.TextMuted,
             LineNumbersMargin = new Thickness(10, 0, 8, 0),
-            WordWrap = false,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Text = element.Source,
@@ -47,8 +49,10 @@ internal sealed class CodeView : Border, IDisposable
         _editor.TextArea.SelectionForeground = PlayerTheme.Text;
         _editor.TextArea.CaretBrush = PlayerTheme.Accent;
         _editor.Height = Math.Clamp(_editor.LineCount * 26 + 18, 100, 420);
+        _editor.TextArea.TextView.VisualLinesChanged += FitEditorHeight;
 
-        _marker = new LineMarker(emphasis.Select(item => item.Lines), previous?.Select(item => item.Lines), element.Annotations);
+        var activeLines = emphasis.Select(item => item.Lines).ToArray();
+        _marker = new LineMarker(activeLines, previous?.Select(item => item.Lines), element.Annotations);
         _gutter = new MarkerMargin(_marker) { Width = 12, ClipToBounds = true, IsHitTestVisible = false };
         _editor.TextArea.LeftMargins.Add(_gutter);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
@@ -67,9 +71,15 @@ internal sealed class CodeView : Border, IDisposable
         stack.Children.Add(_editor);
         if (!element.Annotations.IsEmpty)
         {
-            var annotations = new StackPanel { Spacing = PlayerTheme.SpacingMd };
+            var annotations = new StackPanel { Spacing = PlayerTheme.SpacingSm };
+            annotations.Children.Add(new TextBlock
+            {
+                Text = "Line notes", Foreground = PlayerTheme.TextPrimary,
+                FontSize = PlayerTheme.CaptionSize, FontWeight = FontWeight.SemiBold
+            });
             foreach (var annotation in element.Annotations)
-                annotations.Children.Add(CreateAnnotation(annotation));
+                annotations.Children.Add(CreateAnnotation(annotation, activeLines.Any(range =>
+                    range.Start <= annotation.Lines.End && annotation.Lines.Start <= range.End)));
             stack.Children.Add(new Border
             {
                 Background = PlayerTheme.Surface,
@@ -87,14 +97,14 @@ internal sealed class CodeView : Border, IDisposable
         Background = PlayerTheme.CodeSurface;
     }
 
-    private static Control CreateHeader(CodeElement element)
+    private Control CreateHeader(CodeElement element)
     {
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = PlayerTheme.SpacingSm };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = PlayerTheme.SpacingSm };
         header.Children.Add(new TextBlock
         {
             Text = element.Language == CodeLanguage.CSharp ? "C# example" : "Text example",
-            Foreground = PlayerTheme.TextSecondary, FontWeight = FontWeight.SemiBold,
-            FontSize = PlayerTheme.MetadataSize, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = PlayerTheme.TextPrimary, FontWeight = FontWeight.SemiBold,
+            FontSize = PlayerTheme.CaptionSize, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         });
         var state = new TextBlock
@@ -105,11 +115,37 @@ internal sealed class CodeView : Border, IDisposable
         ToolTip.SetTip(state, "An authored educational example; Intuvis does not execute it.");
         Grid.SetColumn(state, 1);
         header.Children.Add(state);
+        var copy = new Button
+        {
+            Content = "Copy", Classes = { "quiet" },
+            FontSize = PlayerTheme.CaptionSize, MinHeight = 28, MinWidth = 60,
+            Padding = new Thickness(PlayerTheme.SpacingSm, PlayerTheme.SpacingXs)
+        };
+        AutomationProperties.SetName(copy, "Copy code");
+        ToolTip.SetTip(copy, "Copy the full example");
+        copy.Click += async (_, _) =>
+        {
+            try
+            {
+                var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+                if (clipboard is null) return;
+                await clipboard.SetTextAsync(element.Source);
+                copy.Content = "Copied";
+                AutomationProperties.SetHelpText(copy, "Code copied to the clipboard.");
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                copy.Content = "Retry";
+                AutomationProperties.SetHelpText(copy, "The clipboard was unavailable.");
+            }
+        };
+        Grid.SetColumn(copy, 2);
+        header.Children.Add(copy);
         return new Border
         {
             Background = PlayerTheme.SurfaceElevated,
             BorderBrush = PlayerTheme.BorderSubtle, BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingSm),
+            Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingXs),
             Child = header
         };
     }
@@ -121,7 +157,7 @@ internal sealed class CodeView : Border, IDisposable
         _ => PlayerTheme.Information
     };
 
-    private static Control CreateAnnotation(Annotation annotation)
+    private static Control CreateAnnotation(Annotation annotation, bool emphasized)
     {
         var category = annotation.Category switch
         {
@@ -131,8 +167,15 @@ internal sealed class CodeView : Border, IDisposable
         };
         var lineLabel = annotation.Lines.Start == annotation.Lines.End
             ? $"Line {annotation.Lines.Start}" : $"Lines {annotation.Lines.Start}-{annotation.Lines.End}";
-        var caption = $"{lineLabel}  /  {category}";
-        var accent = AnnotationBrush(annotation.Category);
+        var caption = $"{lineLabel} · {category}";
+        var accent = emphasized && annotation.Category == AnnotationCategory.Note
+            ? PlayerTheme.Accent : AnnotationBrush(annotation.Category);
+        var surface = annotation.Category switch
+        {
+            AnnotationCategory.CompilerExample => PlayerTheme.ErrorSurface,
+            AnnotationCategory.RuntimeExample => PlayerTheme.WarningNoteSurface,
+            _ => emphasized ? PlayerTheme.AccentSurface : PlayerTheme.NoteSurface
+        };
         var detail = new StackPanel { Spacing = PlayerTheme.SpacingXs };
         detail.Children.Add(new TextBlock
         {
@@ -153,13 +196,31 @@ internal sealed class CodeView : Border, IDisposable
         });
         return new Border
         {
-            BorderBrush = accent, BorderThickness = new Thickness(2, 0, 0, 0),
-            Padding = new Thickness(PlayerTheme.SpacingMd, 2, 0, 2),
+            Background = surface, BorderBrush = accent, BorderThickness = new Thickness(2, 0, 0, 0),
+            CornerRadius = new CornerRadius(PlayerTheme.ControlCornerRadius),
+            Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingSm),
             Child = detail
         };
     }
 
     public bool HasEmphasisChange => _marker.HasChange;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // Narrow panels wrap source visually while preserving the original lines
+        // for selection, copying and annotation ranges.
+        _editor.WordWrap = availableSize.Width < WrapBelowWidth;
+        return base.MeasureOverride(availableSize);
+    }
+
+    private void FitEditorHeight(object? sender, EventArgs e)
+    {
+        // TextView knows the height of wrapped visual lines. Use that measure
+        // within the editor's scroll budget, including its own padding.
+        var height = Math.Clamp(Math.Ceiling(_editor.TextArea.TextView.DocumentHeight) + _editor.Padding.Top +
+            _editor.Padding.Bottom + 6, 100, 420);
+        if (_editor.Height != height) _editor.Height = height;
+    }
 
     public void SetProgress(double progress)
     {
@@ -170,6 +231,7 @@ internal sealed class CodeView : Border, IDisposable
 
     public void Dispose()
     {
+        _editor.TextArea.TextView.VisualLinesChanged -= FitEditorHeight;
         _editor.TextArea.TextView.BackgroundRenderers.Remove(_marker);
         _editor.TextArea.LeftMargins.Remove(_gutter);
         _grammar?.Dispose();
@@ -262,7 +324,7 @@ internal sealed class CodeView : Border, IDisposable
                 if (amount > 0)
                     context.DrawRectangle(marker.AccentAt(amount), null, new Rect(9, y, 3, visual.Height));
                 if (marker.AnnotationAt(line) is { } annotation)
-                    context.DrawEllipse(annotation, null, new Point(4, y + visual.Height / 2), 2, 2);
+                    context.DrawEllipse(annotation, null, new Point(4, y + Math.Min(view.DefaultLineHeight, visual.Height) / 2), 2, 2);
             }
         }
     }

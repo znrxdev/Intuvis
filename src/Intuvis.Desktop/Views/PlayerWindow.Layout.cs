@@ -37,7 +37,7 @@ internal sealed partial class PlayerWindow
     };
     private readonly ProgressBar _progress = new()
     {
-        Height = 3, MinHeight = 3, Maximum = 1,
+        Height = 3, MinHeight = 3, MinWidth = 0, Maximum = 1,
         Background = PlayerTheme.BorderSubtle, Foreground = PlayerTheme.Accent,
         CornerRadius = new CornerRadius(2)
     };
@@ -59,8 +59,8 @@ internal sealed partial class PlayerWindow
     private void BuildWindow()
     {
         Title = "Intuvis";
-        Width = 1280;
-        Height = 820;
+        Width = 1440;
+        Height = 840;
         MinWidth = 540;
         MinHeight = 460;
         Background = PlayerTheme.Canvas;
@@ -85,7 +85,7 @@ internal sealed partial class PlayerWindow
         _welcome.VerticalContentAlignment = VerticalAlignment.Stretch;
         _reading.Content = BuildLesson();
         stage.Children.Add(_welcome);
-        stage.Children.Add(_reading);
+        stage.Children.Add(BuildWorkspace());
         Grid.SetRow(stage, 2);
         root.Children.Add(stage);
         Grid.SetRow(_footer, 3);
@@ -244,18 +244,8 @@ internal sealed partial class PlayerWindow
 
     private Control BuildLesson()
     {
-        _closePresentation.Click += (_, _) => CloseDeck();
-        var context = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            MinHeight = PlayerTheme.ControlMinHeight
-        };
-        context.Children.Add(_deckTitle);
-        Grid.SetColumn(_closePresentation, 1);
-        context.Children.Add(_closePresentation);
-        _slideTitle.Margin = new Thickness(0, 0, 0, PlayerTheme.SpacingSm);
+        _slideTitle.Margin = new Thickness(0, 0, 0, PlayerTheme.SpacingXs);
         AutomationProperties.SetHeadingLevel(_slideTitle, 1);
-        _page.Children.Add(context);
         _page.Children.Add(_slideTitle);
         _page.Children.Add(_lesson);
         return _page;
@@ -268,25 +258,26 @@ internal sealed partial class PlayerWindow
         _next.MinWidth = 122;
         _restart.Click += (_, _) => Restart();
         ToolTip.SetTip(_previous, "Previous step or slide (Left arrow)");
-        AutomationProperties.SetName(_progress, "Presentation progress");
-        var positions = Row(PlayerTheme.SpacingMd, _slidePosition, _stepPosition);
-        var progress = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        progress.Children.Add(positions);
-        progress.Children.Add(_progress);
-        var navigation = Row(PlayerTheme.SpacingSm, _restart, _previous, _next);
-        navigation.HorizontalAlignment = HorizontalAlignment.Right;
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"), MaxWidth = WorkAreaWidth,
-            Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingSm)
-        };
-        row.Children.Add(progress);
-        Grid.SetColumn(navigation, 1);
-        row.Children.Add(navigation);
+        AutomationProperties.SetName(_progress, "Slide progress");
+        _footerSlide.Spacing = 6;
+        _footerSlide.VerticalAlignment = VerticalAlignment.Center;
+        _footerSlide.Children.Add(_slidePosition);
+        _footerSlide.Children.Add(_progress);
+        _footerSteps.ColumnDefinitions = new ColumnDefinitions("Auto,*");
+        _footerSteps.ColumnSpacing = PlayerTheme.SpacingMd;
+        _footerSteps.VerticalAlignment = VerticalAlignment.Center;
+        _footerSteps.Children.Add(_stepPosition);
+        Grid.SetColumn(_steps, 1);
+        _footerSteps.Children.Add(_steps);
+        _footerActions.Child = Row(PlayerTheme.SpacingSm, _restart, _previous, _next);
+        _footerActions.HorizontalAlignment = HorizontalAlignment.Right;
+        _footerLayout.Children.Add(_footerSlide);
+        _footerLayout.Children.Add(_footerSteps);
+        _footerLayout.Children.Add(_footerActions);
         _footer.Background = PlayerTheme.Surface;
         _footer.BorderBrush = PlayerTheme.BorderSubtle;
         _footer.BorderThickness = new Thickness(0, 1, 0, 0);
-        _footer.Child = row;
+        _footer.Child = _footerLayout;
         return _footer;
     }
 
@@ -320,10 +311,13 @@ internal sealed partial class PlayerWindow
     {
         Title = session is null ? "Intuvis" : $"{session.Document.Title} — Intuvis";
         _welcome.IsVisible = session is null;
-        _reading.IsVisible = _footer.IsVisible = _immersiveEntry.IsVisible = session is not null;
+        _workspace.IsVisible = _footer.IsVisible = _immersiveEntry.IsVisible = session is not null;
+        SynchronizeNavigation(session);
         if (session is null)
         {
+            _explorerOverlay = false;
             SetImmersive(false);
+            UpdateExplorerVisibility();
             return;
         }
 
@@ -335,11 +329,12 @@ internal sealed partial class PlayerWindow
         var proseOnly = current.Slide.Elements.All(element => element is TextElement);
         _page.MaxWidth = proseOnly ? ReadingWidth :
             ContainsSplit(current.Slide.Layout) ? WorkAreaWidth : SingleColumnWidth;
-        _page.Margin = new Thickness(PlayerTheme.ContentPadding, proseOnly ? PlayerTheme.SpacingXl : PlayerTheme.SpacingMd,
+        _page.HorizontalAlignment = HorizontalAlignment.Left;
+        _page.Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingLg,
             PlayerTheme.ContentPadding, PlayerTheme.SpacingXl);
         _slidePosition.Text = $"Slide {session.SlideIndex + 1} of {slideCount}";
         _stepPosition.Text = $"Step {session.StepIndex + 1} of {stepCount}";
-        _progress.Value = (session.SlideIndex + (session.StepIndex + 1d) / stepCount) / slideCount;
+        _progress.Value = (session.SlideIndex + 1d) / slideCount;
         if ((!session.CanMovePrevious && (_previous.IsFocused || _restart.IsFocused)) ||
             (!session.CanMoveNext && _next.IsFocused))
             _reading.Focus();

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -61,6 +62,9 @@ internal static class Program
             .Prepend(Lesson()).Single(control => control.GetType().Name == "ResponsiveSplitGrid");
         Control Diagram() => Field<List<IDisposable>>(Field<object>(window, "_view"), "_resources")
             .OfType<Control>().Single(control => control.GetType().Name == "DiagramView");
+        var slides = Field<ListBox>(window, "_slides");
+        var steps = Field<ListBox>(window, "_steps");
+        var explorer = Field<Border>(window, "_explorerPane");
 
         var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "enumerators.json"));
         var clipboard = window.Clipboard!;
@@ -68,6 +72,9 @@ internal static class Program
         Click(FindButton("Paste JSON"));
         WaitFor(() => Field<PresentationSession?>(window, "_session") is not null && !Importing());
         Check(Position() == (0, 0), "Paste JSON selects the initial slide and step");
+        Check(slides.ItemCount == 8 && slides.SelectedIndex == 0 && explorer.IsVisible &&
+            AutomationProperties.GetName((Control)slides.Items[0]!) == "Slide 1. What does an enumerator do?",
+            "import populates the explorer with numbered authored titles");
         Click(Next());
         Pump();
         var editor = Lesson().GetVisualDescendants().OfType<TextEditor>().Single();
@@ -76,9 +83,13 @@ internal static class Program
         window.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
         Pump();
         Check(clipboard.TryGetTextAsync().GetAwaiter().GetResult() == "var", "Ctrl+C copies selected read-only code");
-        while (Session().Current.Slide.Id != "trace" && Next().IsEnabled) Click(Next());
+        Click(FindButton("Copy code"));
+        Check(clipboard.TryGetTextAsync().GetAwaiter().GetResult() == editor.Text, "the panel copy action copies the complete source");
+        slides.SelectedIndex = 3;
         Pump();
-        Check(Session().Current.Slide.Id == "trace" && Field<bool?>(Split(), "_stacked") is false, "trace uses a wide split");
+        Check(Position() == (3, 0) && steps.SelectedIndex == 0 && steps.ItemCount == 5,
+            "direct slide selection starts at its first step");
+        Check(Field<bool?>(Split(), "_stacked") is false, "trace uses a wide split");
 
         var beforeMotion = Diagram();
         Click(Next());
@@ -92,16 +103,44 @@ internal static class Program
         Pump();
         Check(Field<bool>(moving, "_disposed") && Session().Current.GetNodeBounds("collection", "cursor") == target,
             "rapid navigation disposes obsolete motion and reverses to the requested state");
+        Check(slides.SelectedIndex == 3 && steps.SelectedIndex == 1, "previous and continue synchronize the explorer and timeline");
+
+        var obsolete = Field<object?>(Field<object>(window, "_view"), "_transition");
+        steps.SelectedIndex = 4;
+        var soughtView = Field<object>(window, "_view");
+        Check(Position() == (3, 4) && Field<object?>(soughtView, "_transition") is null &&
+            obsolete is not null && Field<bool>(obsolete, "_disposed"),
+            "a non-adjacent timeline selection snaps and disposes the obsolete transition");
+        Pump();
+        ((ListBoxItem)slides.Items[3]!).Focus();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Pump();
+        Check(Position() == (3, 4) && ReferenceEquals(soughtView, Field<object>(window, "_view")),
+            "activating the current slide keeps its selected step");
+        ((ListBoxItem)steps.Items[4]!).Focus();
+        window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        Pump();
+        Check(Position() == (3, 3) && steps.SelectedIndex == 3,
+            "the timeline supports native arrow-key selection");
+        steps.SelectedIndex = 1;
+        Pump();
 
         var session = Session();
         var lesson = Lesson();
         var position = Position();
         Click(FindButton("Enter immersive mode"));
         WaitFor(() => FindButton("Exit immersive mode").IsEffectivelyVisible);
+        Check(!explorer.IsVisible, "immersive mode hides the explorer");
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Pump();
         Check(ReferenceEquals(session, Session()) && ReferenceEquals(lesson, Lesson()) && Position() == position &&
             FindButton("Enter immersive mode").IsEffectivelyVisible, "immersive entry and Escape preserve the view and selection");
+        Check(explorer.IsVisible && slides.SelectedIndex == 3, "leaving immersive restores the expanded explorer");
+        Click(FindButton("Hide slide explorer"));
+        Click(FindButton("Enter immersive mode"));
+        Click(FindButton("Exit immersive mode"));
+        Check(!explorer.IsVisible, "leaving immersive respects a collapsed explorer");
+        Click(FindButton("Show slide explorer"));
 
         var settingsButton = FindButton("Settings");
         var flyout = (Flyout)settingsButton.Flyout!;
@@ -120,6 +159,13 @@ internal static class Program
         window.Width = 780;
         WaitFor(() => Field<bool?>(Split(), "_stacked") is true);
         Check(Field<bool?>(Split(), "_stacked") is true, "narrow resize stacks code and diagram");
+        Check(!explorer.IsVisible, "narrow layout keeps the explorer out of the reading column");
+        Click(FindButton("Show slide explorer"));
+        Pump();
+        Check(explorer.IsVisible && Field<Border>(window, "_explorerScrim").IsVisible, "narrow explorer opens as an overlay");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump();
+        Check(!explorer.IsVisible, "Escape dismisses the narrow explorer");
         position = Position();
         lesson = Lesson();
         clipboard.SetTextAsync("invalid JSON").GetAwaiter().GetResult();
@@ -130,7 +176,49 @@ internal static class Program
         while (Next().IsEnabled) Click(Next());
         Check(AutomationProperties.GetName(Next()) == "Complete", "the final step stops forward navigation");
         Click(FindButton("Restart presentation"));
-        Check(Position() == (0, 0), "restart returns to the first state");
+        Check(Position() == (0, 0) && slides.SelectedIndex == 0 && steps.SelectedIndex == 0,
+            "restart returns the player, explorer and timeline to the first state");
+
+        window.Width = 1200;
+        window.Height = 560;
+        clipboard.SetTextAsync(LongPresentation(source)).GetAwaiter().GetResult();
+        Click(FindButton("Paste JSON"));
+        WaitFor(() => !Importing() && slides.ItemCount == 100);
+        Check(Position() == (0, 0) && slides.SelectedIndex == 0 && steps.ItemCount == 1,
+            "import replaces the explorer and resets both selections");
+        slides.SelectedIndex = 99;
+        Pump();
+        WaitFor(() => slides.GetVisualDescendants().OfType<ScrollViewer>().Any(scroll => scroll.Offset.Y > 0));
+        steps.SelectedIndex = 99;
+        Pump();
+        WaitFor(() => steps.GetVisualDescendants().OfType<ScrollViewer>().Any(scroll => scroll.Offset.X > 0));
+        Check(Position() == (99, 99), "long decks bring the selected slide and timeline step into view");
+        Click(FindButton("Close presentation"));
+        Check(slides.ItemCount == 0 && steps.ItemCount == 0 && !explorer.IsVisible, "closing clears both navigation surfaces");
+    }
+
+    private static string LongPresentation(string source)
+    {
+        var root = JsonNode.Parse(source)!;
+        var slides = root["slides"]!.AsArray();
+        var intro = slides[0]!.DeepClone();
+        slides.Clear();
+        for (int i = 0; i < 100; i++)
+        {
+            var slide = intro.DeepClone();
+            slide["id"] = $"slide-{i}";
+            slide["title"] = $"Lesson slide {i + 1}";
+            slides.Add(slide);
+        }
+
+        var ids = intro["elements"]!.AsArray().Select(element => element!["id"]!.GetValue<string>()).ToArray();
+        slides[99]!["steps"] = new JsonArray(Enumerable.Range(0, 100).Select(index => new JsonObject
+        {
+            ["id"] = $"step-{index}",
+            ["visibleElementIds"] = new JsonArray(ids.Select(id => JsonValue.Create(id)).ToArray()),
+            ["emphasis"] = new JsonArray()
+        }).ToArray());
+        return root.ToJsonString();
     }
 
     private static T Field<T>(object owner, string name) => (T)owner.GetType().GetField(name, Instance)!.GetValue(owner)!;

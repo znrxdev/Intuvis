@@ -143,7 +143,7 @@ internal sealed partial class PlayerWindow : Window
         pending?.Cancel();
     }
 
-    private void ApplyView(PresentationView view, PresentationSession candidate)
+    private void ApplyView(PresentationView view, PresentationSession candidate, bool preserveReadingOffset = false)
     {
         var prior = _view;
         prior?.StopAndSettle();
@@ -152,7 +152,7 @@ internal sealed partial class PlayerWindow : Window
         try
         {
             _lesson.Content = view.Content;
-            _reading.Offset = default;
+            if (!preserveReadingOffset) _reading.Offset = default;
         }
         catch
         {
@@ -174,27 +174,40 @@ internal sealed partial class PlayerWindow : Window
 
     private void Move(int direction)
     {
-        if (_session is null) return;
-        var previous = _session.Current;
-        if (!(direction < 0 ? _session.MovePrevious() : _session.MoveNext())) return;
-        _view?.StopAndSettle();
-        try { ApplyView(new PresentationView(_session.Current, previous, _preferences.Enabled), _session); }
-        catch (Exception)
-        {
-            if (direction < 0) _session.MoveNext(); else _session.MovePrevious();
-            ShowError("Could not render this presentation state.");
-        }
+        Navigate(session => direction < 0 ? session.MovePrevious() : session.MoveNext(), animate: true);
     }
 
-    private void Restart()
+    private void SelectSlide(int index)
     {
-        if (_session is null || !_session.CanMovePrevious) return;
+        if (_session is { } session && index != session.SlideIndex)
+            Navigate(state => state.MoveTo(index, 0), animate: false);
+    }
+
+    private void SelectStep(int index)
+    {
+        if (_session is { } session && index >= 0)
+            Navigate(state => state.MoveTo(state.SlideIndex, index), animate: Math.Abs(session.StepIndex - index) == 1);
+    }
+
+    private void Restart() => Navigate(session => session.Restart(), animate: false, preserveWithinSlide: false);
+
+    private void Navigate(Func<PresentationSession, bool> select, bool animate, bool preserveWithinSlide = true)
+    {
+        if (_session is not { } session) return;
+        var previous = session.Current;
+        if (!select(session)) return;
+        _view?.StopAndSettle();
         try
         {
-            var candidate = new PresentationSession(_session.Document);
-            ApplyView(new PresentationView(candidate.Current), candidate);
+            ApplyView(new PresentationView(session.Current, previous, animate && _preferences.Enabled), session,
+                preserveReadingOffset: preserveWithinSlide && previous.SlideIndex == session.SlideIndex);
         }
-        catch (Exception) { ShowError("Could not restart the presentation."); }
+        catch (Exception)
+        {
+            session.MoveTo(previous.SlideIndex, previous.StepIndex);
+            SynchronizeNavigation(session);
+            ShowError("Could not render this presentation state.");
+        }
     }
 
     private void CloseDeck()
@@ -226,6 +239,8 @@ internal sealed partial class PlayerWindow : Window
         _standardChrome.IsVisible = !enabled;
         _immersiveExit.IsVisible = enabled;
         _closePresentation.IsVisible = !enabled;
+        _explorerOverlay = false;
+        UpdateExplorerVisibility();
         (enabled ? _immersiveExit : _immersiveEntry).Focus();
     }
 
@@ -233,6 +248,12 @@ internal sealed partial class PlayerWindow : Window
     {
         if (e.KeyModifiers == KeyModifiers.None)
         {
+            if (e.Key == Key.Escape && _explorerOverlay)
+            {
+                e.Handled = true;
+                CloseExplorerOverlay();
+                return;
+            }
             if (e.Key == Key.Escape && _immersive || e.Key == Key.F11 && _session is not null)
             {
                 e.Handled = true;
@@ -249,7 +270,9 @@ internal sealed partial class PlayerWindow : Window
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
         if (e.Source is Avalonia.Visual source && (source is TextEditor or TextBox or SelectableTextBlock ||
             source.GetVisualAncestors().Any(v => v is TextEditor or TextBox or SelectableTextBlock ||
+                v == _steps || v == _slides ||
                 v is ScrollViewer && v != _reading))) return;
+        if (ReferenceEquals(e.Source, _steps) || ReferenceEquals(e.Source, _slides)) return;
         e.Handled = true;
         Move(e.Key == Key.Left ? -1 : 1);
     }
