@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "title": "Duplicate identifiers",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "First"
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "caption",
+          "text": "Second"
+        }
+      ]
+    }
+  ]
+}

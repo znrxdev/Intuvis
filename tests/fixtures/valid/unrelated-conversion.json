@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "title": "Temperature conversion",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "A linear conversion can change units without changing the measured quantity."
+        },
+        {
+          "id": "formula",
+          "kind": "code",
+          "language": "text",
+          "source": "C = (F - 32) * 5 / 9"
+        }
+      ]
+    }
+  ]
+}

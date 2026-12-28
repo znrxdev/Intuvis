@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "title": "Reading a collection",
+  "slides": [
+    {
+      "id": "intro",
+      "title": "The idea",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "Enumerate a collection one item at a time."
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "title": "A code example",
+      "elements": [
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new[] { 10, 20 };\nforeach (var value in values)\n    Console.WriteLine(value);",
+          "annotations": [
+            {
+              "lines": {
+                "start": 2,
+                "end": 2
+              },
+              "category": "note",
+              "message": "Visit each value in order."
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "static",
+          "visibleElementIds": [
+            "source"
+          ],
+          "emphasis": []
+        },
+        {
+          "id": "emphasize",
+          "visibleElementIds": [
+            "source"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 2,
+                "end": 3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

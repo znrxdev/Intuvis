@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "title": "Invalid visibility",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "Read this as data."
+        }
+      ],
+      "steps": [
+        {
+          "id": "step-1",
+          "visibleElementIds": [
+            "missing"
+          ],
+          "emphasis": []
+        }
+      ]
+    }
+  ]
+}

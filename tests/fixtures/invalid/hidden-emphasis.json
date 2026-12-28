@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "title": "Invalid hidden target",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "code",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var x = 1;\nConsole.WriteLine(x);"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step-1",
+          "visibleElementIds": [],
+          "emphasis": [
+            {
+              "elementId": "code",
+              "lines": {
+                "start": 1,
+                "end": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

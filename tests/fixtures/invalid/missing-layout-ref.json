@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "title": "Bad layout",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "Read this as data."
+        }
+      ],
+      "layout": {
+        "kind": "element",
+        "elementId": "missing"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "title": "Computing an average",
+  "slides": [
+    {
+      "id": "formula",
+      "title": "Arithmetic mean",
+      "elements": [
+        {
+          "id": "explanation",
+          "kind": "text",
+          "role": "body",
+          "text": "Add the observations, then divide by the number of observations."
+        },
+        {
+          "id": "formula",
+          "kind": "code",
+          "language": "text",
+          "source": "mean = sum / count"
+        }
+      ]
+    }
+  ]
+}

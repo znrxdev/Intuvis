@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "title": "Unsupported",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "script",
+          "text": "inert example"
+        }
+      ]
+    }
+  ]
+}

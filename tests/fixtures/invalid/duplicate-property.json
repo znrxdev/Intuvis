@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "schemaVersion": 1,
+  "title": "Minimal lesson",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "body",
+          "kind": "text",
+          "role": "body",
+          "text": "Read this as data."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "title": "Invalid line reference",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "code",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var x = 1;\nConsole.WriteLine(x);"
+        }
+      ],
+      "steps": [
+        {
+          "id": "step-1",
+          "visibleElementIds": [
+            "code"
+          ],
+          "emphasis": [
+            {
+              "elementId": "code",
+              "lines": {
+                "start": 3,
+                "end": 3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

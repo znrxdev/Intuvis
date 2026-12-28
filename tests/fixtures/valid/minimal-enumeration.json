@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "title": "Understanding foreach",
+  "slides": [
+    {
+      "id": "slide-1",
+      "title": "First slide",
+      "elements": [
+        {
+          "id": "intro",
+          "kind": "text",
+          "role": "heading",
+          "text": "Enumerate a collection"
+        }
+      ]
+    },
+    {
+      "id": "example",
+      "title": "Read values",
+      "elements": [
+        {
+          "id": "source",
+          "kind": "code",
+          "language": "csharp",
+          "source": "var values = new[] { 10, 20 };\r\nforeach (var value in values)\r\n    Console.WriteLine(value);\r\n",
+          "annotations": [
+            {
+              "lines": {
+                "start": 2,
+                "end": 3
+              },
+              "category": "note",
+              "message": "Display a value for each item."
+            }
+          ]
+        },
+        {
+          "id": "caption",
+          "kind": "text",
+          "role": "caption",
+          "text": "An illustration, not an execution."
+        }
+      ],
+      "layout": {
+        "kind": "stack",
+        "children": [
+          {
+            "kind": "element",
+            "elementId": "source"
+          },
+          {
+            "kind": "element",
+            "elementId": "caption"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "initial",
+          "visibleElementIds": [
+            "source"
+          ],
+          "emphasis": []
+        },
+        {
+          "id": "highlight",
+          "visibleElementIds": [
+            "source",
+            "caption"
+          ],
+          "emphasis": [
+            {
+              "elementId": "source",
+              "lines": {
+                "start": 2,
+                "end": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
