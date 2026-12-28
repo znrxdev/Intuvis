@@ -1,5 +1,44 @@
 # Obsidian Violet visual acceptance
 
+## Interactive state visualization
+
+The refinement started at `9b2482c167bddff330d6433e56c874022445f73f`. The baseline Release build, 151 Core tests, 49 independent schema assertions and 28 desktop checks passed. The workspace, welcome, navigation, settings and immersive mode are retained.
+
+The earlier sample placed a diagonal connector between a fixed label and a moving badge. Its explanation sat below both columns. The supplied concept suggested clearer alignment between the badge and selected position, a smaller execution disclaimer and state information beside the graphic. The sample now centers the enumerator above the collection, moves the authored Position marker directly above each stop and places the authored state immediately below the diagram. Both captures show the same active step. [Before](visual-acceptance/state-visualization/00-previous-active.png) · [After](visual-acceptance/state-visualization/02-active.png)
+
+### Windows review
+
+The following are native application captures from an inactive private Win32 desktop. They used the same window capture method as the learning workspace review. The Windows display configuration was left as found.
+
+| Scenario | Reviewed result |
+| --- | --- |
+| [Before first](visual-acceptance/state-visualization/01-before-first.png) | The rounded connector ends at the Position marker above Before first. The state says MoveNext was not called and Current is undefined. |
+| [Active item](visual-acceptance/state-visualization/02-active.png) | The connector ends at the centered marker over 20. Position 1, true and Current 20 match the selected step and line note. |
+| [After end](visual-acceptance/state-visualization/03-after-end.png) | A direct jump to step 5 places the marker over After end. The corresponding state says false and Current is undefined. |
+| [Water cycle](visual-acceptance/state-visualization/04-water-cycle.png) | The unchanged lesson keeps all four directional labels legible. The highlighted cloud and its existing connections use the same generic emphasis. |
+| [Immersive](visual-acceptance/state-visualization/05-immersive.png) | The active position and authored values survive hiding the explorer. Escape restores the workspace. |
+| [1280 DIP split](visual-acceptance/state-visualization/06-regular-1280.png) and [780 DIP narrow view](visual-acceptance/state-visualization/07-narrow.png) | The two columns fit at 1280 DIPs with code wrapping. At 780 DIPs the authored order stacks and the graph and all three state values are reachable by scrolling. |
+| [Expanded description](visual-acceptance/state-visualization/08-description.png) and [minimum window](visual-acceptance/state-visualization/09-minimum.png) | The description exposes the highlighted nodes and authored connections in a compact selectable summary. At 540 × 460 DIPs the timeline and navigation fit on separate rows. |
+
+The first Windows pass exposed truncation in highlighted Before first and Cloud droplets labels. The final typography measures short labels at the stronger weight and fits both weights within their node, retaining wrapped or trimmed text for longer labels. The first disclosure also listed each node on a separate row. The revised summary groups node names and keeps the directed connections distinct. The final pass also confirmed the short timeline fits at 780 DIPs without an extra horizontal scroll range.
+
+### Contract and coverage
+
+The rendered values are five authored text leaves selected by existing visibility sets. The layout uses a nested stack and the cursor uses absolute node position overrides. This provides a reusable v1 pattern for showing position, values or conditions in a lesson. The contract has fixed edge endpoints and freeform text values. The established `Enumerator e` to `Position` edge follows its marker, and the sample aligns that marker with the highlighted stop. These figures require no change to the schema, Core model or import validation.
+
+| Check | Result |
+| --- | --- |
+| Restore and Release build | Passed with zero errors and zero warnings. |
+| Core regression suite | 152 passed, including exact authored trace state on non-sequential jumps. |
+| Independent Draft 2020-12 schema verification | 49 passed, including the refined enumerator and unchanged water cycle documents. |
+| Desktop acceptance suite | 32 passed. The new checks confirm authored edge counts, attached ports during interpolation, straight and reciprocal routing, and finite routes for coincident nodes. |
+| Private Win32 desktop | Both lessons opened. Normal, immersive, narrow and maximized windows, direct step selection, rapid navigation and adaptive diagram sizing were verified. |
+| Published Windows x64 executable | Both lessons loaded through `Intuvis.exe play "<path>"` from the standard output folder. |
+
+The current output is `Intuvis-output/obsidian-violet/win-x64`. The previous workspace build is archived at `Intuvis-output/obsidian-violet/win-x64-9b2482c`. The prior redesign archive and the original MVP output remain available.
+
+Routing is local to each pair of nodes. Dense authored graphs can still have crossings and overlapping labels. Physical 280 Hz frame pacing, cross-monitor DPI transitions and screen-reader narration remain unverified.
+
 ## Learning workspace
 
 The refinement started at `d91611c59dd7ee19796fab7cae726afd5f4667ba`. The baseline passed a clean Release build, 145 Core tests, 49 independent schema assertions and 12 desktop acceptance checks.

@@ -18,11 +18,11 @@ intuvis play "%CD%\samples\enumerators.json"
 intuvis play "%CD%\samples\water-cycle.json"
 ```
 
-Alternatively, launch Intuvis without arguments and choose **Open JSON**, or copy the raw JSON and select **Paste JSON**. Use **Next**, **Previous**, and **Restart** to navigate and replay the lesson. Uncheck **Enable animations** to inspect exactly the same states without motion. At small window widths, scroll code or diagrams as needed or maximize the window.
+Alternatively, launch Intuvis without arguments and choose **Open JSON**, or copy the raw JSON and select **Paste JSON**. Use the Slide Explorer, step timeline, or **Continue**, **Next slide**, **Previous** and **Restart** to navigate and replay the lesson. Turn off **Presentation animations** in Settings to inspect the same states without motion. At small window widths, scroll the reading area or diagram as needed.
 
 ## What each lesson teaches
 
-- [enumerators.json](enumerators.json): Eight slides and sixteen states introduce sequence traversal, `foreach`, an illustrative manual enumerator, and a diagram of `MoveNext()` and `Current`. The compiler example (CS0029) and runtime example (InvalidOperationException) are author-supplied annotations, not diagnostic output from real execution. The lesson explains why modifying a `List<T>` during enumeration invalidates its enumerator, shows a safer alternative, and summarizes the sequence.
+- Eight slides and sixteen states introduce sequence traversal, `foreach` and manual traversal. In Walk the collection, the Position marker moves from Before first through each item to After end. Each step pairs that marker with its authored position, outcome of `MoveNext()` and value of `Current`. The authored CS0029 and InvalidOperationException examples illustrate a type error and why modifying a `List<T>` during enumeration invalidates its enumerator. The lesson shows a safer alternative and summarizes the sequence. [Enumerator lesson](enumerators.json)
 - [water-cycle.json](water-cycle.json): Two slides and six states model one simplified path through evaporation, condensation, precipitation, and runoff. This non-code lesson uses the same generic text, diagram, emphasis and navigation primitives as the enumerator lesson.
 
 ## Author your own

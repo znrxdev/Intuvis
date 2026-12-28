@@ -23,6 +23,7 @@ Intuvis separates application actions, presentation context and the learning wor
 | Gutter, secondary metadata and disabled controls | Text Muted | `#858DA1` |
 | Code editor | Code Surface | `#10131B` |
 | Diagram viewport and dots | Diagram Canvas and Diagram Grid | `#121421` and `#4A4761` |
+| Quiet ring around emphasized nodes | Diagram Halo | `#2DB3A3FF` (alpha first) |
 | Informational and warning note surfaces | Note Surface and Warning Note Surface | `#192631` and `#2A261F` |
 | Background dimming under the narrow explorer | Overlay Scrim | `#AA0C0E14` |
 | Informational teaching notes | Information | `#A9D5FF` |
@@ -32,7 +33,7 @@ Intuvis separates application actions, presentation context and the learning wor
 | Pressed error action | Error Pressed | `#442736` |
 | Positive semantic color | Success | `#83D5BF` |
 
-The muted token is lighter than the initial palette to improve gutter and metadata legibility. Semantic annotations pair their color with a line number and a written category. A diagram's active node pairs its violet border and fill with an asterisk and stronger label weight.
+The muted token is lighter than the initial palette to improve gutter and metadata legibility. Semantic annotations pair their color with a line number and a written category. Active diagram nodes combine a brighter outline, a translucent halo, a stronger label weight and a small corner dot where the node has room.
 
 ## Type and spacing
 
@@ -57,7 +58,7 @@ The application bar groups Open JSON, Paste JSON, Settings and immersive mode ah
 
 The welcome view centers the Intuvis mark, tagline and import actions. During a lesson, the context bar displays the authored presentation title with controls for the explorer and closing the presentation. The 228 DIP explorer lists authored titles and numbers with violet selection, visible keyboard focus and automatic scrolling to the current slide. Selecting a different slide opens its first step. Selecting the current slide keeps its step.
 
-The footer's bar tracks slide position. The step timeline uses numbered targets, a violet outline for the current step and tinted fills for steps before it. Longer timelines scroll horizontally and keep the selected step in view. Single-step slides retain the count without showing a redundant target. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
+The footer's bar tracks slide position. The step timeline connects numbered targets with short rules, uses a violet outline for the current step and tints the steps before it. Longer timelines scroll horizontally and keep the selected step in view. Single-step slides retain the count without showing a redundant target. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
 
 The settings flyout hosts the animation toggle and its persistence feedback. Immersive mode hides the explorer while keeping the exit control, lesson context and navigation footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
 
@@ -65,7 +66,11 @@ The settings flyout hosts the animation toggle and its persistence feedback. Imm
 
 The read-only AvaloniaEdit pane uses a language heading, line numbers and local C# TextMate tokens. Learners can select source to copy, or use **Copy** for the full example. Emphasis fills the authored line and adds a rail in the gutter. Annotation dots follow the first visual row of their source line through wrapping and scrolling. Each line note shows its line or range, category, optional identifier and explanation. A note intersecting the active range receives an accent surface. Compiler and runtime notes keep distinct semantic labels and tints. Narrow panes wrap source visually while copying retains the original text. The editor fits measured visual lines up to a 420 DIP scroll budget.
 
-Diagrams retain their authored coordinate systems. A titled panel groups rounded nodes, directional arrowheads, labeled connectors and the dotted viewport. Connectors touching an emphasized node take a restrained violet tint. The panel footer discloses a selectable description. The surface ends at the authored viewport width plus its frame when the diagram fits.
+Diagrams retain their authored coordinate systems. A titled panel groups rounded nodes, directional arrowheads, labeled connectors and a dotted viewport. The renderer prefers straight runs and rounded right-angle turns where the node faces have clearance. The authored bounds give each edge a preferred axis. Its ports, channel and arrowhead use the interpolated geometry. Connections touching an emphasized node receive a restrained violet tint. The panel footer discloses a selectable summary of highlighted nodes, visible labels and directed connections. The surface ends at the authored viewport width plus its frame when the diagram fits.
+
+Node labels use Inter, up to 20 logical units. Short labels fit the available line at a common size for both emphasis weights. Longer labels wrap or trim within their authored node, with the full labels available in the description.
+
+An author can place state beside a diagram using a nested stack and the existing body and heading roles. In the enumerator lesson, each complete step selects its own multiline state text and positions a marker above the corresponding stop. The diagram's edge from the enumerator to that marker is authored once. Position, the outcome of `MoveNext()` and `Current` are explanatory text supplied by the lesson.
 
 ## Responsive layout
 
