@@ -21,6 +21,10 @@ internal sealed class DiagramView : Control, IDisposable
     private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 3);
     private readonly DiagramElement _diagram;
     private readonly Dictionary<string, Rect> _rectangles;
+    private readonly Dictionary<string, Rect> _targetRectangles;
+    private readonly Dictionary<string, Rect> _previousRectangles;
+    private readonly HashSet<string> _previousEmphasis;
+    private double _progress = 1;
     private readonly HashSet<string> _emphasis;
     private readonly Dictionary<string, double> _edgeLanes;
     private bool _disposed;
@@ -29,12 +33,10 @@ internal sealed class DiagramView : Control, IDisposable
         ResolvedState? previous = null, bool animate = false)
     {
         _diagram = diagram;
-        // Stage 2 snaps to the authoritative target. Stage 3 can use the previous
-        // state and animation flag without changing the renderer's composition API.
         Width = diagram.Viewport.Width;
         Height = diagram.Viewport.Height;
         ClipToBounds = true;
-        _rectangles = diagram.Nodes.ToDictionary(n => n.Id, n =>
+        _targetRectangles = diagram.Nodes.ToDictionary(n => n.Id, n =>
         {
             var b = target.GetNodeBounds(diagram.Id, n.Id);
             return new Rect(b.X, b.Y, b.Width, b.Height);
@@ -42,6 +44,27 @@ internal sealed class DiagramView : Control, IDisposable
         _emphasis = target.Step.Emphasis.OfType<NodeEmphasis>()
             .Where(e => e.ElementId == diagram.Id)
             .Select(e => e.NodeId).ToHashSet(StringComparer.Ordinal);
+
+        // Previous positions are valid only for the same immutable slide in the
+        // active document and a diagram already visible in the previous state.
+        bool canAnimate = animate && previous is not null &&
+            previous.SlideIndex == target.SlideIndex &&
+            ReferenceEquals(previous.Slide, target.Slide) &&
+            previous.IsVisible(diagram.Id);
+        _previousRectangles = canAnimate
+            ? diagram.Nodes.ToDictionary(n => n.Id, n =>
+            {
+                var b = previous!.GetNodeBounds(diagram.Id, n.Id);
+                return new Rect(b.X, b.Y, b.Width, b.Height);
+            }, StringComparer.Ordinal)
+            : new Dictionary<string, Rect>(_targetRectangles, StringComparer.Ordinal);
+        _previousEmphasis = canAnimate
+            ? previous!.Step.Emphasis.OfType<NodeEmphasis>()
+                .Where(e => e.ElementId == diagram.Id)
+                .Select(e => e.NodeId).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(_emphasis, StringComparer.Ordinal);
+        _rectangles = new Dictionary<string, Rect>(_targetRectangles, StringComparer.Ordinal);
+        if (canAnimate) SetProgress(0);
 
         _edgeLanes = diagram.Edges.ToDictionary(e => e.Id, LaneOffset, StringComparer.Ordinal);
         AccessibilitySummary = MakeSummary();
@@ -52,6 +75,29 @@ internal sealed class DiagramView : Control, IDisposable
 
     // The host may also expose this as selectable/readable text below the diagram.
     public string AccessibilitySummary { get; }
+
+    /// <summary>
+    /// Applies the presentation-owned eased scalar. All rendered geometry (nodes,
+    /// labels, connectors and arrowheads) uses the same interpolated rectangles.
+    /// </summary>
+    public void SetProgress(double progress)
+    {
+        if (_disposed) return;
+        _progress = double.IsFinite(progress) ? Math.Clamp(progress, 0, 1) : 1;
+        foreach (var node in _diagram.Nodes)
+        {
+            var from = _previousRectangles[node.Id];
+            var to = _targetRectangles[node.Id];
+            _rectangles[node.Id] = _progress >= 1 ? to : _progress <= 0 ? from :
+                new Rect(Lerp(from.X, to.X), Lerp(from.Y, to.Y),
+                    Lerp(from.Width, to.Width), Lerp(from.Height, to.Height));
+        }
+        InvalidateVisual();
+    }
+
+    public void Settle() => SetProgress(1);
+
+    private double Lerp(double from, double to) => from + (to - from) * _progress;
 
     public override void Render(DrawingContext context)
     {
@@ -86,8 +132,13 @@ internal sealed class DiagramView : Control, IDisposable
         bool highlighted = _emphasis.Contains(node.Id);
         bool hasText = rect.Width > 7 && rect.Height > 8;
         var radius = Math.Min(6, Math.Min(rect.Width, rect.Height) / 4);
-        context.DrawRectangle(highlighted ? PlayerTheme.RaisedSurface : PlayerTheme.Surface,
-            highlighted ? HighlightPen : NodePen, rect, radius, radius);
+        context.DrawRectangle(PlayerTheme.Surface, NodePen, rect, radius, radius);
+        double strength = Lerp(_previousEmphasis.Contains(node.Id) ? 1 : 0, highlighted ? 1 : 0);
+        if (strength > 0)
+        {
+            using var emphasisOpacity = context.PushOpacity(strength);
+            context.DrawRectangle(PlayerTheme.RaisedSurface, HighlightPen, rect, radius, radius);
+        }
 
         if (!hasText) return; // The complete label remains in the text summary.
         double padding = Math.Min(6, Math.Min(rect.Width, rect.Height) * 0.12);
@@ -256,6 +307,7 @@ internal sealed class DiagramView : Control, IDisposable
         _disposed = true;
     }
 }
+
 
 
 

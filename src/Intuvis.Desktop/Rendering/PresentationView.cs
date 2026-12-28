@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Intuvis.Core;
+using Intuvis.Desktop.Motion;
 using Intuvis.Desktop.Visual;
 
 namespace Intuvis.Desktop.Rendering;
@@ -12,15 +13,24 @@ namespace Intuvis.Desktop.Rendering;
 internal sealed class PresentationView : IDisposable
 {
     private readonly List<IDisposable> _resources = [];
+    private readonly List<Action<double>> _effects = [];
+    private readonly FrameTransition? _transition;
+    private TimeSpan _duration;
+    private readonly ResolvedState? _previous;
     public Control Content { get; }
 
-    public PresentationView(ResolvedState state)
+    public PresentationView(ResolvedState state, ResolvedState? previous = null, bool animate = false)
     {
+        _previous = animate && previous?.SlideIndex == state.SlideIndex ? previous : null;
         try
         {
             var elements = state.Slide.Elements.ToDictionary(e => e.Id, StringComparer.Ordinal);
             Content = CreateLayout(state.Slide.Layout, state, elements)
                 ?? new StackPanel();
+            if (animate && previous is not null && previous.SlideIndex != state.SlideIndex)
+                AddEffect(p => Content.Opacity = p, PlayerTheme.SlideFadeDuration);
+            if (_effects.Count > 0)
+                _transition = new FrameTransition(Content, _duration, ApplyProgress);
         }
         catch { Dispose(); throw; }
     }
@@ -31,7 +41,11 @@ internal sealed class PresentationView : IDisposable
         switch (node)
         {
             case ElementLayout leaf:
-                return state.IsVisible(leaf.ElementId) ? CreateElement(elements[leaf.ElementId], state) : null;
+                if (!state.IsVisible(leaf.ElementId)) return null;
+                var element = CreateElement(elements[leaf.ElementId], state);
+                if (_previous is not null && !_previous.IsVisible(leaf.ElementId))
+                    AddEffect(p => element.Opacity = p, PlayerTheme.AppearanceDuration);
+                return element;
             case StackLayout group:
                 var stack = new StackPanel { Spacing = PlayerTheme.SpacingLg };
                 foreach (var child in group.Children)
@@ -42,7 +56,7 @@ internal sealed class PresentationView : IDisposable
                 var right = CreateLayout(split.Right, state, elements);
                 if (left is null) return right;
                 if (right is null) return left;
-                return new ResponsiveSplitGrid(left, right, split.Ratio);
+                return new ResponsiveSplitGrid(left, right, split.Ratio, StopAndSettle);
             default:
                 throw new InvalidOperationException("Unsupported validated layout.");
         }
@@ -65,21 +79,77 @@ internal sealed class PresentationView : IDisposable
 
     private Control CreateCode(CodeElement code, ResolvedState state)
     {
-        var view = new CodeView(code, state.Step.Emphasis.OfType<CodeEmphasis>().Where(e => e.ElementId == code.Id));
+        var target = state.Step.Emphasis.OfType<CodeEmphasis>().Where(e => e.ElementId == code.Id);
+        var prior = _previous is not null && _previous.IsVisible(code.Id)
+            ? _previous.Step.Emphasis.OfType<CodeEmphasis>().Where(e => e.ElementId == code.Id) : null;
+        var view = new CodeView(code, target, prior);
+        if (view.HasEmphasisChange) AddEffect(view.SetProgress, PlayerTheme.EmphasisDuration);
         _resources.Add(view);
         return view;
     }
 
     private Control CreateDiagram(DiagramElement diagram, ResolvedState state)
     {
-        var view = new DiagramView(diagram, state);
+        var prior = _previous is not null && _previous.IsVisible(diagram.Id) ? _previous : null;
+        bool changed = prior is not null &&
+            (!prior.Step.Emphasis.OfType<NodeEmphasis>().Where(e => e.ElementId == diagram.Id).ToHashSet()
+                .SetEquals(state.Step.Emphasis.OfType<NodeEmphasis>().Where(e => e.ElementId == diagram.Id))
+             || diagram.Nodes.Any(n => prior.GetNodeBounds(diagram.Id, n.Id) != state.GetNodeBounds(diagram.Id, n.Id)));
+        var view = new DiagramView(diagram, state, prior, changed);
+        if (changed) AddEffect(view.SetProgress, PlayerTheme.DiagramMotionDuration);
         _resources.Add(view);
-        return new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height);
+        var stack = new StackPanel { Spacing = PlayerTheme.SpacingSm };
+        stack.Children.Add(new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height));
+        stack.Children.Add(new Expander
+        {
+            Header = "Diagram description",
+            Content = new SelectableTextBlock
+            {
+                Text = view.AccessibilitySummary,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = PlayerTheme.CaptionSize,
+                Foreground = PlayerTheme.Muted
+            }
+        });
+        return stack;
+    }
+
+    // Exactly one finite clock drives all effects in the selected view.
+    private void AddEffect(Action<double> effect, TimeSpan duration)
+    {
+        effect(0);
+        _effects.Add(effect);
+        if (duration > _duration) _duration = duration;
+    }
+
+    private void ApplyProgress(double progress)
+    {
+        foreach (var effect in _effects)
+        {
+            try { effect(progress); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"Visual effect skipped: {ex.GetType().Name}");
+            }
+        }
+    }
+
+    public void Start() => _transition?.Start();
+    public void StopAndSettle()
+    {
+        // Cancelling optional animation cannot invalidate an already selected step.
+        try { _transition?.StopAndSettle(); }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine($"Animation cleanup failed: {ex.GetType().Name}"); }
     }
 
     public void Dispose()
     {
-        foreach (var resource in _resources) resource.Dispose();
+        _transition?.Dispose();
+        foreach (var resource in _resources)
+        {
+            try { resource.Dispose(); }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine($"View cleanup failed: {ex.GetType().Name}"); }
+        }
         _resources.Clear();
     }
 }
@@ -92,10 +162,12 @@ internal sealed class ResponsiveSplitGrid : Grid
     private readonly double _leftWeight;
     private readonly double _rightWeight;
     private bool? _stacked;
+    private readonly Action _onReflow;
 
-    public ResponsiveSplitGrid(Control left, Control right, SplitRatio ratio)
+    public ResponsiveSplitGrid(Control left, Control right, SplitRatio ratio, Action onReflow)
     {
         _right = right;
+        _onReflow = onReflow;
         (_leftWeight, _rightWeight) = ratio switch
         {
             SplitRatio.WideLeft => (2, 1),
@@ -115,6 +187,7 @@ internal sealed class ResponsiveSplitGrid : Grid
         var stacked = regionWidth < PlayerTheme.SplitMinRegionWidth;
         if (_stacked != stacked)
         {
+            if (_stacked.HasValue) _onReflow();
             _stacked = stacked;
             ColumnDefinitions = stacked ? new ColumnDefinitions("*") :
                 new ColumnDefinitions
@@ -167,3 +240,7 @@ internal sealed class DiagramViewport : Grid
         return base.MeasureOverride(availableSize);
     }
 }
+
+
+
+
