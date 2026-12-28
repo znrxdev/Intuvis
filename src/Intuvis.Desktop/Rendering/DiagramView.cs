@@ -131,7 +131,7 @@ internal sealed class DiagramView : Control, IDisposable
     {
         // Keep the background quiet, and cap drawing cost for large logical viewports.
         double spacing = Math.Max(24, Math.Sqrt(viewport.Width * viewport.Height / 500));
-        using var opacity = context.PushOpacity(0.30);
+        using var opacity = context.PushOpacity(0.48);
         for (double y = spacing / 2; y < viewport.Height; y += spacing)
             for (double x = spacing / 2; x < viewport.Width; x += spacing)
                 context.DrawEllipse(PlayerTheme.BorderStrong, null, new Point(x, y), 0.9, 0.9);

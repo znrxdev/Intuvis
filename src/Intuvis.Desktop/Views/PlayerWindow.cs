@@ -3,8 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
@@ -12,95 +10,27 @@ using Intuvis.Core;
 using Intuvis.Desktop.Import;
 using Intuvis.Desktop.Motion;
 using Intuvis.Desktop.Rendering;
-using Intuvis.Desktop.Visual;
 
 namespace Intuvis.Desktop.Views;
 
-internal sealed class PlayerWindow : Window
+internal sealed partial class PlayerWindow : Window
 {
-    private readonly TextBlock _title = new() { Text = "Intuvis", FontSize = PlayerTheme.TitleSize, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _slide = new() { FontSize = PlayerTheme.HeadingSize, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _position = new() { Text = "No presentation open", VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-    private readonly Button _open = new() { Content = "Open JSON" };
-    private readonly Button _paste = new() { Content = "Paste JSON" };
-    private readonly Button _close = new() { Content = "Close deck", IsEnabled = false };
-    private readonly Button _previous = new() { Content = "Previous", IsEnabled = false };
-    private readonly Button _next = new() { Content = "Next", IsEnabled = false };
-    private readonly Button _restart = new() { Content = "Restart", IsEnabled = false };
-    private readonly ScrollViewer _reading = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-    private readonly Border _importError = new() { IsVisible = false, Padding = new Thickness(12), CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.Parse("#493130")) };
-    private readonly TextBlock _diagnosticText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.PeachPuff };
     private PresentationSession? _session;
     private PresentationView? _view;
     private CancellationTokenSource? _pendingImport;
     private bool _closed;
     private bool _pickerOpen;
     private int _pickerGeneration;
+    private bool _immersive;
     private readonly AnimationPreferences _preferences;
-    private readonly CheckBox _animations = new() { Content = "Enable animations", VerticalAlignment = VerticalAlignment.Center };
 
     public PlayerWindow(StartupRequest startup) : this(startup, AnimationPreferences.Load()) { }
 
     internal PlayerWindow(StartupRequest startup, AnimationPreferences preferences)
     {
         _preferences = preferences;
-        _animations.IsChecked = preferences.Enabled;
-        _next.Background = PlayerTheme.Accent;
-        _next.Foreground = PlayerTheme.AccentForeground;
-        _next.FontWeight = FontWeight.SemiBold;
-        Title = "Intuvis";
-        Background = PlayerTheme.Background;
-        Foreground = PlayerTheme.Text;
-        FontFamily = PlayerTheme.ReadingFont;
-        Width = 1100; Height = 760; MinWidth = 520; MinHeight = 480;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var toolbar = new WrapPanel { Orientation = Orientation.Horizontal, ItemWidth = double.NaN, ItemHeight = double.NaN };
-        foreach (var button in new[] { _open, _paste, _close })
-        {
-            button.Margin = new Thickness(0, 0, PlayerTheme.SpacingSm, PlayerTheme.SpacingXs);
-            button.MinHeight = PlayerTheme.ControlMinHeight;
-            toolbar.Children.Add(button);
-        }
-        toolbar.Children.Add(_animations);
-        var header = new StackPanel { Spacing = PlayerTheme.SpacingSm, Margin = new Thickness(PlayerTheme.ContentPadding, 16, PlayerTheme.ContentPadding, 10) };
-        header.Children.Add(_title);
-        header.Children.Add(toolbar);
-        header.Children.Add(_status);
-
-        _importError.Margin = new Thickness(PlayerTheme.ContentPadding, 0, PlayerTheme.ContentPadding, PlayerTheme.SpacingSm);
-        _importError.Child = new ScrollViewer { Content = _diagnosticText, MaxHeight = 160 };
-        // The reading ScrollViewer owns the flexible area, not an unbounded stack.
-        var content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
-        content.Children.Add(new Border { Child = header, Background = PlayerTheme.Surface });
-        Grid.SetRow(_importError, 1); content.Children.Add(_importError);
-        _slide.Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingLg, PlayerTheme.ContentPadding, PlayerTheme.SpacingXs);
-        Grid.SetRow(_slide, 2); content.Children.Add(_slide);
-        _reading.Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingSm, PlayerTheme.ContentPadding, PlayerTheme.SpacingMd);
-        Grid.SetRow(_reading, 3); content.Children.Add(_reading);
-        var nav = new WrapPanel { Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingMd, PlayerTheme.ContentPadding, PlayerTheme.SpacingSm) };
-        foreach (var item in new Control[] { _previous, _next, _restart, _position })
-        { item.Margin = new Thickness(0, 0, PlayerTheme.SpacingMd, PlayerTheme.SpacingXs); if (item is Button b) b.MinHeight = PlayerTheme.ControlMinHeight; nav.Children.Add(item); }
-        var footer = new Border { Child = nav, Background = PlayerTheme.Surface };
-        Grid.SetRow(footer, 4); content.Children.Add(footer);
-        Content = content;
-
-        _animations.Click += (_, _) =>
-        {
-            var enabled = _animations.IsChecked == true;
-            if (!enabled) _view?.StopAndSettle();
-            if (!_preferences.TrySetEnabled(enabled, out var error))
-            {
-                _animations.IsChecked = _preferences.Enabled;
-                _status.Text = error ?? "Could not save animation preference.";
-            }
-        };
-        _open.Click += async (_, _) => await OpenAsync();
-        _paste.Click += async (_, _) => await PasteAsync();
-        _close.Click += (_, _) => CloseDeck();
-        _previous.Click += (_, _) => Move(-1);
-        _next.Click += (_, _) => Move(1);
-        _restart.Click += (_, _) => Restart();
+        BuildWindow();
+        UpdateSessionControls(null);
         AddHandler(KeyDownEvent, OnPlayerKeyDown, RoutingStrategies.Tunnel);
 
         Opened += async (_, _) =>
@@ -115,27 +45,13 @@ internal sealed class PlayerWindow : Window
             _view?.Dispose();
             _view = null;
         };
-        SetEmpty();
-    }
-
-    private void SetEmpty()
-    {
-        _title.Text = "Intuvis";
-        _slide.Text = "See it. Understand it.";
-        _reading.Content = new TextBlock
-        {
-            Text = "Open a local JSON presentation or explicitly paste a document from the clipboard.\nIntuvis never executes lesson code.",
-            FontSize = 18, TextWrapping = TextWrapping.Wrap
-        };
-        _position.Text = "No presentation open";
-        _previous.IsEnabled = _next.IsEnabled = _restart.IsEnabled = _close.IsEnabled = false;
     }
 
     private async Task OpenAsync()
     {
         if (_pickerOpen || _closed) return;
         _pickerOpen = true;
-        _open.IsEnabled = false;
+        _open.IsEnabled = _welcomeOpen.IsEnabled = false;
         var generation = ++_pickerGeneration;
         try
         {
@@ -151,13 +67,13 @@ internal sealed class PlayerWindow : Window
             await LoadAsync(token => LocalInput.ReadFileAsync(path, token));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-                {
+        {
             if (generation == _pickerGeneration && !_closed) ShowError("The file picker could not open the document.");
         }
         finally
         {
             _pickerOpen = false;
-            if (!_closed) _open.IsEnabled = true;
+            if (!_closed) _open.IsEnabled = _welcomeOpen.IsEnabled = true;
         }
     }
 
@@ -173,7 +89,7 @@ internal sealed class PlayerWindow : Window
         });
     }
 
-    // The prior valid deck stays selected during validation, and wins on failure.
+    // Keep the selected deck visible while validating a replacement off the UI thread.
     private async Task LoadAsync(Func<CancellationToken, Task<ReadOnlyMemory<byte>>> acquire)
     {
         CancelImport();
@@ -181,7 +97,7 @@ internal sealed class PlayerWindow : Window
         var request = new CancellationTokenSource();
         _pendingImport = request;
         var token = request.Token;
-        _status.Text = "Validating presentation…";
+        _busy.IsVisible = true;
         _importError.IsVisible = false;
         try
         {
@@ -194,9 +110,8 @@ internal sealed class PlayerWindow : Window
                 return;
             }
             var candidate = new PresentationSession(result.Document!);
-            var view = new PresentationView(candidate.Current);
-            ApplyView(view, candidate);
-            _status.Text = "Presentation loaded.";
+            ApplyView(new PresentationView(candidate.Current), candidate);
+            _reading.Focus();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.EncoderFallbackException)
@@ -212,7 +127,11 @@ internal sealed class PlayerWindow : Window
         }
         finally
         {
-            if (_pendingImport == request) _pendingImport = null;
+            if (_pendingImport == request)
+            {
+                _pendingImport = null;
+                _busy.IsVisible = false;
+            }
             request.Dispose();
         }
     }
@@ -228,39 +147,25 @@ internal sealed class PlayerWindow : Window
     {
         var prior = _view;
         prior?.StopAndSettle();
-        var priorContent = _reading.Content;
+        var priorContent = _lesson.Content;
         var priorOffset = _reading.Offset;
-        var priorTitle = _title.Text;
-        var priorSlide = _slide.Text;
-        var priorPosition = _position.Text;
-        var priorButtons = (_previous.IsEnabled, _next.IsEnabled, _restart.IsEnabled, _close.IsEnabled);
         try
         {
-            _reading.Content = view.Content;
+            _lesson.Content = view.Content;
             _reading.Offset = default;
-            var current = candidate.Current;
-            _title.Text = candidate.Document.Title;
-            _slide.Text = current.Slide.Title;
-            _position.Text = $"Slide {candidate.SlideIndex + 1} / {candidate.Document.Slides.Length}   |   Step {candidate.StepIndex + 1} / {current.Slide.Steps.Length}";
-            _previous.IsEnabled = candidate.CanMovePrevious;
-            _next.IsEnabled = candidate.CanMoveNext;
-            _restart.IsEnabled = candidate.SlideIndex != 0 || candidate.StepIndex != 0;
-            _close.IsEnabled = true;
         }
         catch
         {
-            _reading.Content = priorContent;
+            _lesson.Content = priorContent;
             _reading.Offset = priorOffset;
-            _title.Text = priorTitle;
-            _slide.Text = priorSlide;
-            _position.Text = priorPosition;
-            (_previous.IsEnabled, _next.IsEnabled, _restart.IsEnabled, _close.IsEnabled) = priorButtons;
             view.Dispose();
             throw;
         }
+
         // Commit only after successful view construction and attachment.
         _view = view;
         _session = candidate;
+        UpdateSessionControls(candidate);
         try { view.Start(); }
         catch (Exception ex) { view.StopAndSettle(); System.Diagnostics.Trace.WriteLine($"Animation skipped: {ex.GetType().Name}"); }
         try { prior?.Dispose(); }
@@ -283,7 +188,7 @@ internal sealed class PlayerWindow : Window
 
     private void Restart()
     {
-        if (_session is null || (_session.SlideIndex == 0 && _session.StepIndex == 0)) return;
+        if (_session is null || !_session.CanMovePrevious) return;
         try
         {
             var candidate = new PresentationSession(_session.Document);
@@ -296,24 +201,45 @@ internal sealed class PlayerWindow : Window
     {
         ++_pickerGeneration;
         CancelImport();
+        _busy.IsVisible = false;
         _session = null;
         _view?.Dispose();
         _view = null;
-        _status.Text = "";
+        _lesson.Content = null;
         _importError.IsVisible = false;
-        SetEmpty();
+        UpdateSessionControls(null);
+        _welcomeOpen.Focus();
     }
 
     private void ShowError(string message)
     {
         if (_closed) return;
-        _status.Text = "Import or player error";
         _diagnosticText.Text = message;
         _importError.IsVisible = true;
     }
 
+    private void SetImmersive(bool enabled)
+    {
+        if (enabled && _session is null || _immersive == enabled) return;
+        // Mode only changes chrome visibility. The session, view and reading offset stay in place.
+        _immersive = enabled;
+        _standardChrome.IsVisible = !enabled;
+        _immersiveExit.IsVisible = enabled;
+        _closePresentation.IsVisible = !enabled;
+        (enabled ? _immersiveExit : _immersiveEntry).Focus();
+    }
+
     private async void OnPlayerKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.KeyModifiers == KeyModifiers.None)
+        {
+            if (e.Key == Key.Escape && _immersive || e.Key == Key.F11 && _session is not null)
+            {
+                e.Handled = true;
+                SetImmersive(e.Key == Key.F11 && !_immersive);
+                return;
+            }
+        }
         if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control)
         {
             e.Handled = true;
@@ -321,15 +247,10 @@ internal sealed class PlayerWindow : Window
             return;
         }
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
-        if (e.Source is Avalonia.Visual source && (source is TextEditor or TextBox or ScrollViewer ||
-            source.GetVisualAncestors().Any(v => v is TextEditor or TextBox or ScrollViewer))) return;
+        if (e.Source is Avalonia.Visual source && (source is TextEditor or TextBox or SelectableTextBlock ||
+            source.GetVisualAncestors().Any(v => v is TextEditor or TextBox or SelectableTextBlock ||
+                v is ScrollViewer && v != _reading))) return;
         e.Handled = true;
         Move(e.Key == Key.Left ? -1 : 1);
     }
 }
-
-
-
-
-
-

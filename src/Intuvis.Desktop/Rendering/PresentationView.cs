@@ -124,7 +124,12 @@ internal sealed class PresentationView : IDisposable
         var view = new DiagramView(diagram, state, prior, changed);
         if (changed) AddEffect(view.SetProgress, PlayerTheme.DiagramMotionDuration);
         _resources.Add(view);
-        var stack = new StackPanel { Spacing = PlayerTheme.SpacingSm };
+        var stack = new StackPanel
+        {
+            Spacing = PlayerTheme.SpacingSm,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = diagram.Viewport.Width + 2 * PlayerTheme.SpacingSm + 2
+        };
         stack.Children.Add(new Border
         {
             Background = PlayerTheme.CodeSurface,
@@ -136,7 +141,11 @@ internal sealed class PresentationView : IDisposable
         });
         stack.Children.Add(new Expander
         {
+            Classes = { "diagram-description" },
             Header = "Diagram description",
+            MinWidth = 0, MinHeight = 32,
+            Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
+            Padding = new Thickness(PlayerTheme.SpacingSm),
             Content = new SelectableTextBlock
             {
                 Text = view.AccessibilitySummary,

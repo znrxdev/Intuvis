@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -70,6 +71,7 @@ public static class PlayerTheme
     public const double SectionSize = 18;
     public const double HeadingSize = 22;
     public const double TitleSize = 32;
+    public const double WelcomeTitleSize = 42;
     public const double FocusThickness = 2;
     public const double SplitMinRegionWidth = 320;
 
@@ -138,7 +140,7 @@ public static class PlayerTheme
             (nameof(SpacingLg), SpacingLg), (nameof(SpacingXl), SpacingXl),
             (nameof(CornerRadius), new CornerRadius(CornerRadius)), (nameof(ControlCornerRadius), new CornerRadius(ControlCornerRadius)),
             (nameof(ContentPadding), ContentPadding), (nameof(ControlMinHeight), ControlMinHeight), (nameof(IconButtonSize), IconButtonSize),
-            (nameof(BrandSize), BrandSize), (nameof(TitleSize), TitleSize), (nameof(HeadingSize), HeadingSize),
+            (nameof(BrandSize), BrandSize), (nameof(TitleSize), TitleSize), (nameof(WelcomeTitleSize), WelcomeTitleSize), (nameof(HeadingSize), HeadingSize),
             (nameof(SectionSize), SectionSize), (nameof(BodySize), BodySize), (nameof(LineHeightBody), LineHeightBody),
             (nameof(CodeSize), CodeSize), (nameof(CaptionSize), CaptionSize), (nameof(MetadataSize), MetadataSize),
             (nameof(ControlSize), ControlSize), (nameof(IconSize), IconSize), (nameof(FocusThickness), FocusThickness)
@@ -172,6 +174,28 @@ public static class PlayerTheme
         {
             Setters = { new Setter(ToggleSwitch.FontFamilyProperty, ReadingFont), new Setter(ToggleSwitch.ForegroundProperty, TextPrimary) }
         });
+        app.Styles.Add(new Style(s => s.OfType<Expander>().Class("diagram-description")
+            .Template().OfType<ToggleButton>().Name("ExpanderHeader"))
+        {
+            Setters =
+            {
+                new Setter(ToggleButton.BackgroundProperty, Brushes.Transparent),
+                new Setter(ToggleButton.BorderBrushProperty, Brushes.Transparent),
+                new Setter(ToggleButton.ForegroundProperty, TextSecondary),
+                new Setter(ToggleButton.PaddingProperty, new Thickness(SpacingSm, SpacingXs)),
+                new Setter(ToggleButton.FontSizeProperty, CaptionSize)
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<FlyoutPresenter>().Class("player-settings"))
+        {
+            Setters =
+            {
+                new Setter(FlyoutPresenter.BackgroundProperty, SurfaceElevated),
+                new Setter(FlyoutPresenter.BorderBrushProperty, BorderStrong),
+                new Setter(FlyoutPresenter.CornerRadiusProperty, new CornerRadius(CornerRadius)),
+                new Setter(FlyoutPresenter.PaddingProperty, new Thickness(SpacingLg))
+            }
+        });
         app.Styles.Add(new Style(s => s.OfType<Button>())
         {
             Setters =
@@ -198,6 +222,7 @@ public static class PlayerTheme
         AddVariant("quiet", Brushes.Transparent, TextSecondary, Brushes.Transparent, SurfaceInteractive, AccentSurface, TextPrimary);
         AddVariant("primary", Accent, AccentForeground, Accent, AccentHover, AccentSecondary, AccentForeground);
         AddVariant("chrome", Brushes.Transparent, TextSecondary, Brushes.Transparent, SurfaceInteractive, SurfaceElevated, TextPrimary);
+        AddVariant("caption-close", Brushes.Transparent, TextSecondary, Brushes.Transparent, ErrorSurface, ErrorPressed, Error);
         AddVariant("danger", Brushes.Transparent, Error, Brushes.Transparent, ErrorSurface, ErrorPressed, Error);
         app.Styles.Add(new Style(s => s.OfType<Button>().Class("icon"))
         {

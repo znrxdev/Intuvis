@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AvaloniaEdit;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 using AvaloniaEdit.TextMate;
 using Intuvis.Core;
@@ -16,6 +17,7 @@ internal sealed class CodeView : Border, IDisposable
 {
     private readonly TextEditor _editor;
     private readonly LineMarker _marker;
+    private readonly MarkerMargin _gutter;
     private readonly IDisposable? _grammar;
 
     public CodeView(CodeElement element, IEnumerable<CodeEmphasis> emphasis, IEnumerable<CodeEmphasis>? previous = null)
@@ -27,7 +29,7 @@ internal sealed class CodeView : Border, IDisposable
             IsReadOnly = true,
             ShowLineNumbers = true,
             LineNumbersForeground = PlayerTheme.TextMuted,
-            LineNumbersMargin = new Thickness(12, 0, 12, 0),
+            LineNumbersMargin = new Thickness(10, 0, 8, 0),
             WordWrap = false,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -38,12 +40,17 @@ internal sealed class CodeView : Border, IDisposable
         };
         _editor.Options.LineHeightFactor = 1.24;
         _editor.Options.HighlightCurrentLine = false; // The authored emphasis is the only active line.
+        _editor.Options.AllowScrollBelowDocument = false;
+        _editor.Options.EnableHyperlinks = false;
+        _editor.Options.EnableEmailHyperlinks = false;
         _editor.TextArea.SelectionBrush = PlayerTheme.AccentSurface;
         _editor.TextArea.SelectionForeground = PlayerTheme.Text;
         _editor.TextArea.CaretBrush = PlayerTheme.Accent;
-        _editor.Height = Math.Clamp(_editor.LineCount * 24 + 22, 100, 420);
+        _editor.Height = Math.Clamp(_editor.LineCount * 26 + 18, 100, 420);
 
         _marker = new LineMarker(emphasis.Select(item => item.Lines), previous?.Select(item => item.Lines), element.Annotations);
+        _gutter = new MarkerMargin(_marker) { Width = 12, ClipToBounds = true, IsHitTestVisible = false };
+        _editor.TextArea.LeftMargins.Add(_gutter);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
 
         if (element.Language == CodeLanguage.CSharp)
@@ -85,14 +92,14 @@ internal sealed class CodeView : Border, IDisposable
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = PlayerTheme.SpacingSm };
         header.Children.Add(new TextBlock
         {
-            Text = element.Language == CodeLanguage.CSharp ? "C#  /  CODE EXAMPLE" : "TEXT EXAMPLE",
+            Text = element.Language == CodeLanguage.CSharp ? "C# example" : "Text example",
             Foreground = PlayerTheme.TextSecondary, FontWeight = FontWeight.SemiBold,
             FontSize = PlayerTheme.MetadataSize, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         });
         var state = new TextBlock
         {
-            Text = "Read-only / Not executed", Foreground = PlayerTheme.TextMuted,
+            Text = "Read-only", Foreground = PlayerTheme.TextMuted,
             FontSize = PlayerTheme.MetadataSize, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 152
         };
         ToolTip.SetTip(state, "An authored educational example; Intuvis does not execute it.");
@@ -158,11 +165,13 @@ internal sealed class CodeView : Border, IDisposable
     {
         _marker.Progress = Math.Clamp(progress, 0, 1);
         _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+        _gutter.InvalidateVisual();
     }
 
     public void Dispose()
     {
         _editor.TextArea.TextView.BackgroundRenderers.Remove(_marker);
+        _editor.TextArea.LeftMargins.Remove(_gutter);
         _grammar?.Dispose();
     }
 
@@ -192,6 +201,20 @@ internal sealed class CodeView : Border, IDisposable
         private static HashSet<int> Expand(IEnumerable<LineRange> ranges) =>
             ranges.SelectMany(r => Enumerable.Range(r.Start, r.End - r.Start + 1)).ToHashSet();
 
+        public double EmphasisAt(int line) => (_target.Contains(line), _previous.Contains(line)) switch
+        {
+            (true, true) => 1,
+            (true, false) => Progress,
+            (false, true) => 1 - Progress,
+            _ => 0
+        };
+
+        public IBrush? AnnotationAt(int line) =>
+            _annotations.TryGetValue(line, out var category) ? AnnotationBrush(category) : null;
+
+        public IBrush AccentAt(double opacity) =>
+            new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * opacity), _accent.R, _accent.G, _accent.B));
+
         public void Draw(TextView view, DrawingContext drawing)
         {
             if (!view.VisualLinesValid || view.Document is null) return;
@@ -199,25 +222,47 @@ internal sealed class CodeView : Border, IDisposable
             // to source lines when the editor scrolls, resizes or changes step.
             foreach (var visual in view.VisualLines)
             {
-                int index = visual.FirstDocumentLine.LineNumber;
+                var amount = EmphasisAt(visual.FirstDocumentLine.LineNumber);
+                if (amount <= 0) continue;
                 var y = visual.VisualTop - view.ScrollOffset.Y;
-                var amount = (_target.Contains(index), _previous.Contains(index)) switch
-                {
-                    (true, true) => 1,
-                    (true, false) => Progress,
-                    (false, true) => 1 - Progress,
-                    _ => 0
-                };
+                drawing.DrawRectangle(AccentAt(0.15 * amount), null, new Rect(0, y, view.Bounds.Width, visual.Height));
+            }
+        }
+    }
+
+    // Put line symbols next to the native line numbers so they never cover source glyphs.
+    private sealed class MarkerMargin(LineMarker marker) : AbstractMargin
+    {
+        protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
+        {
+            if (oldTextView is not null)
+            {
+                oldTextView.VisualLinesChanged -= Refresh;
+                oldTextView.ScrollOffsetChanged -= Refresh;
+            }
+            base.OnTextViewChanged(oldTextView, newTextView);
+            if (newTextView is not null)
+            {
+                newTextView.VisualLinesChanged += Refresh;
+                newTextView.ScrollOffsetChanged += Refresh;
+            }
+            InvalidateVisual();
+        }
+
+        private void Refresh(object? sender, EventArgs e) => InvalidateVisual();
+
+        public override void Render(DrawingContext context)
+        {
+            if (TextView is not { VisualLinesValid: true } view) return;
+            foreach (var visual in view.VisualLines)
+            {
+                var line = visual.FirstDocumentLine.LineNumber;
+                var y = visual.VisualTop - view.ScrollOffset.Y;
+                var amount = marker.EmphasisAt(line);
                 if (amount > 0)
-                {
-                    var fill = new SolidColorBrush(Color.FromArgb((byte)Math.Round(38 * amount), _accent.R, _accent.G, _accent.B));
-                    var rail = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * amount), _accent.R, _accent.G, _accent.B));
-                    drawing.DrawRectangle(fill, null, new Rect(0, y, view.Bounds.Width, visual.Height));
-                    drawing.DrawRectangle(rail, null, new Rect(0, y, 3, visual.Height));
-                }
-                // This short semantic rail corresponds to the equally labeled annotation below.
-                if (_annotations.TryGetValue(index, out var category))
-                    drawing.DrawRectangle(AnnotationBrush(category), null, new Rect(5, y + visual.Height * .25, 2, visual.Height * .5));
+                    context.DrawRectangle(marker.AccentAt(amount), null, new Rect(9, y, 3, visual.Height));
+                if (marker.AnnotationAt(line) is { } annotation)
+                    context.DrawEllipse(annotation, null, new Point(4, y + visual.Height / 2), 2, 2);
             }
         }
     }
