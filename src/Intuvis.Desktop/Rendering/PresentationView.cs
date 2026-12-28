@@ -21,13 +21,14 @@ internal sealed class PresentationView : IDisposable
 
     public PresentationView(ResolvedState state, ResolvedState? previous = null, bool animate = false)
     {
-        _previous = animate && previous?.SlideIndex == state.SlideIndex ? previous : null;
+        _previous = animate && previous is not null && previous.SlideIndex == state.SlideIndex &&
+            ReferenceEquals(previous.Slide, state.Slide) ? previous : null;
         try
         {
             var elements = state.Slide.Elements.ToDictionary(e => e.Id, StringComparer.Ordinal);
             Content = CreateLayout(state.Slide.Layout, state, elements)
                 ?? new StackPanel();
-            if (animate && previous is not null && previous.SlideIndex != state.SlideIndex)
+            if (animate && previous is not null && _previous is null)
                 AddEffect(p => Content.Opacity = p, PlayerTheme.SlideFadeDuration);
             if (_effects.Count > 0)
                 _transition = new FrameTransition(Content, _duration, ApplyProgress);
@@ -56,25 +57,50 @@ internal sealed class PresentationView : IDisposable
                 var right = CreateLayout(split.Right, state, elements);
                 if (left is null) return right;
                 if (right is null) return left;
-                return new ResponsiveSplitGrid(left, right, split.Ratio, StopAndSettle);
+                return new ResponsiveSplitGrid(left, right, split.Ratio, StopAndSettle,
+                    ComfortableWidth(split.Left, state, elements), ComfortableWidth(split.Right, state, elements));
             default:
                 throw new InvalidOperationException("Unsupported validated layout.");
         }
     }
 
+    // Child splits can reflow independently. A visible diagram needs more room
+    // than a paragraph; do not truncate it merely to keep a two-column layout.
+    private static double ComfortableWidth(LayoutNode node, ResolvedState state,
+        IReadOnlyDictionary<string, PresentationElement> elements) => node switch
+    {
+        ElementLayout leaf when state.IsVisible(leaf.ElementId)
+            && elements[leaf.ElementId] is DiagramElement diagram =>
+                DiagramViewport.ComfortableRegionWidth(diagram.Viewport.Width),
+        StackLayout group => group.Children.Select(child => ComfortableWidth(child, state, elements))
+            .DefaultIfEmpty(PlayerTheme.SplitMinRegionWidth).Max(),
+        SplitLayout split => Math.Max(ComfortableWidth(split.Left, state, elements),
+            ComfortableWidth(split.Right, state, elements)),
+        _ => PlayerTheme.SplitMinRegionWidth
+    };
+
     private Control CreateElement(PresentationElement element, ResolvedState state) => element switch
     {
-        TextElement text => new TextBlock
-        {
-            Text = text.Text, TextWrapping = TextWrapping.Wrap,
-            FontSize = text.Role == TextRole.Heading ? PlayerTheme.HeadingSize :
-                text.Role == TextRole.Caption ? PlayerTheme.CaptionSize : PlayerTheme.BodySize,
-            FontWeight = text.Role == TextRole.Heading ? FontWeight.SemiBold : FontWeight.Normal,
-            Foreground = text.Role == TextRole.Caption ? PlayerTheme.Muted : PlayerTheme.Text
-        },
+        TextElement text => CreateText(text),
         CodeElement code => CreateCode(code, state),
         DiagramElement diagram => CreateDiagram(diagram, state),
         _ => throw new InvalidOperationException("Unsupported validated element.")
+    };
+
+    // Keep authored roles and reading order. Bound the measure of prose on large displays.
+    private static TextBlock CreateText(TextElement text) => new()
+    {
+        Text = text.Text,
+        TextWrapping = TextWrapping.Wrap,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        MaxWidth = 820,
+        FontFamily = PlayerTheme.ReadingFont,
+        FontSize = text.Role == TextRole.Heading ? PlayerTheme.HeadingSize :
+            text.Role == TextRole.Caption ? PlayerTheme.CaptionSize : PlayerTheme.BodySize,
+        LineHeight = text.Role == TextRole.Heading ? PlayerTheme.HeadingSize * 1.35 :
+            text.Role == TextRole.Caption ? PlayerTheme.CaptionSize * 1.55 : PlayerTheme.LineHeightBody,
+        FontWeight = text.Role == TextRole.Heading ? FontWeight.SemiBold : FontWeight.Normal,
+        Foreground = text.Role == TextRole.Caption ? PlayerTheme.Muted : PlayerTheme.Text
     };
 
     private Control CreateCode(CodeElement code, ResolvedState state)
@@ -99,7 +125,15 @@ internal sealed class PresentationView : IDisposable
         if (changed) AddEffect(view.SetProgress, PlayerTheme.DiagramMotionDuration);
         _resources.Add(view);
         var stack = new StackPanel { Spacing = PlayerTheme.SpacingSm };
-        stack.Children.Add(new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height));
+        stack.Children.Add(new Border
+        {
+            Background = PlayerTheme.CodeSurface,
+            BorderBrush = PlayerTheme.BorderSubtle,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(PlayerTheme.CornerRadius),
+            Padding = new Thickness(PlayerTheme.SpacingSm),
+            Child = new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height)
+        });
         stack.Children.Add(new Expander
         {
             Header = "Diagram description",
@@ -107,7 +141,9 @@ internal sealed class PresentationView : IDisposable
             {
                 Text = view.AccessibilitySummary,
                 TextWrapping = TextWrapping.Wrap,
+                FontFamily = PlayerTheme.ReadingFont,
                 FontSize = PlayerTheme.CaptionSize,
+                LineHeight = PlayerTheme.CaptionSize * 1.55,
                 Foreground = PlayerTheme.Muted
             }
         });
@@ -161,13 +197,21 @@ internal sealed class ResponsiveSplitGrid : Grid
     private readonly Control _right;
     private readonly double _leftWeight;
     private readonly double _rightWeight;
+    private readonly double _leftMinWidth;
+    private readonly double _rightMinWidth;
     private bool? _stacked;
     private readonly Action _onReflow;
 
     public ResponsiveSplitGrid(Control left, Control right, SplitRatio ratio, Action onReflow)
+        : this(left, right, ratio, onReflow, PlayerTheme.SplitMinRegionWidth, PlayerTheme.SplitMinRegionWidth) { }
+
+    public ResponsiveSplitGrid(Control left, Control right, SplitRatio ratio, Action onReflow,
+        double leftMinWidth, double rightMinWidth)
     {
         _right = right;
         _onReflow = onReflow;
+        _leftMinWidth = leftMinWidth;
+        _rightMinWidth = rightMinWidth;
         (_leftWeight, _rightWeight) = ratio switch
         {
             SplitRatio.WideLeft => (2, 1),
@@ -182,9 +226,10 @@ internal sealed class ResponsiveSplitGrid : Grid
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var regionWidth = (availableSize.Width - ColumnSpacing)
-            * Math.Min(_leftWeight, _rightWeight) / (_leftWeight + _rightWeight);
-        var stacked = regionWidth < PlayerTheme.SplitMinRegionWidth;
+        var availableWidth = Math.Max(0, availableSize.Width - ColumnSpacing);
+        var weight = _leftWeight + _rightWeight;
+        var stacked = availableWidth * _leftWeight / weight < _leftMinWidth ||
+            availableWidth * _rightWeight / weight < _rightMinWidth;
         if (_stacked != stacked)
         {
             if (_stacked.HasValue) _onReflow();
@@ -207,7 +252,12 @@ internal sealed class ResponsiveSplitGrid : Grid
 // Below that threshold a local scrollbar preserves the diagram's readable scale.
 internal sealed class DiagramViewport : Grid
 {
-    private const double MinimumScale = 0.8;
+    private const double MinimumScale = 0.72;
+    // Exceptionally wide authored canvases remain scrollable rather than imposing
+    // an unbounded minimum width on the composition.
+    public static double ComfortableRegionWidth(double logicalWidth) =>
+        Math.Clamp(logicalWidth * MinimumScale + 2 * PlayerTheme.SpacingSm + 2,
+            PlayerTheme.SplitMinRegionWidth, 760);
     private readonly Viewbox _viewbox;
     private readonly double _logicalWidth;
     private readonly double _logicalHeight;
@@ -232,6 +282,10 @@ internal sealed class DiagramViewport : Grid
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = Math.Clamp(availableSize.Width, _logicalWidth * MinimumScale, _logicalWidth);
+        // Keep the logical canvas centered when it fits, but left-anchor overflow
+        // so the horizontal scrollbar reveals the full diagram from its origin.
+        _viewbox.HorizontalAlignment = width <= availableSize.Width ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        if (Children[0] is ScrollViewer scroll) scroll.HorizontalContentAlignment = _viewbox.HorizontalAlignment;
         if (_viewbox.Width != width)
         {
             _viewbox.Width = width;

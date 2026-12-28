@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
@@ -7,30 +10,44 @@ using Avalonia.Themes.Fluent;
 namespace Intuvis.Desktop.Visual;
 
 /// <summary>
-/// The player-owned visual vocabulary. Presentation data cannot override these tokens.
-/// Native Fluent control templates retain keyboard behavior and focus adorners.
+/// Obsidian Violet's host-owned visual vocabulary. Presentation data cannot override these tokens.
+/// The same immutable brushes are available as named Avalonia resources and typed C# properties.
 /// </summary>
 public static class PlayerTheme
 {
-    private static Color BackgroundColor { get; } = Color.Parse("#111B28");
-    private static Color AccentColor { get; } = Color.Parse("#6EDCCB");
-    private static Color ErrorColor { get; } = Color.Parse("#FFACB4");
+    public static IBrush Canvas { get; } = Brush("#0C0E14");
+    public static IBrush Surface { get; } = Brush("#141720");
+    public static IBrush SurfaceElevated { get; } = Brush("#1A1E29");
+    public static IBrush SurfaceInteractive { get; } = Brush("#202431");
+    public static IBrush BorderSubtle { get; } = Brush("#292D3A");
+    public static IBrush BorderStrong { get; } = Brush("#373D4B");
+    public static IBrush Accent { get; } = Brush("#B3A3FF");
+    public static IBrush AccentSecondary { get; } = Brush("#A99AF9");
+    public static IBrush AccentSurface { get; } = Brush("#25223C");
+    public static IBrush TextPrimary { get; } = Brush("#E8EAF2");
+    public static IBrush TextSecondary { get; } = Brush("#959BAC");
+    public static IBrush TextMuted { get; } = Brush("#858DA1");
+    public static IBrush Success { get; } = Brush("#83D5BF");
+    public static IBrush Warning { get; } = Brush("#EBCB8B");
+    public static IBrush Error { get; } = Brush("#F38BA8");
+    public static IBrush Information { get; } = Brush("#A9D5FF");
+    public static IBrush CodeSurface { get; } = Brush("#10131B");
+    public static IBrush AccentHover { get; } = Brush("#C4B5FD");
+    public static IBrush ErrorSurface { get; } = Brush("#39242D");
+    public static IBrush ErrorPressed { get; } = Brush("#442736");
 
-    public static IBrush Background { get; } = new ImmutableSolidColorBrush(BackgroundColor);
-    public static IBrush Surface { get; } = Brush("#1B2938");
-    public static IBrush RaisedSurface { get; } = Brush("#25384A");
-    public static IBrush Border { get; } = Brush("#788B9E");
-    public static IBrush Text { get; } = Brush("#F1F5F9");
-    public static IBrush Muted { get; } = Brush("#B9C6D5");
-    public static IBrush Accent { get; } = new ImmutableSolidColorBrush(AccentColor);
-    public static IBrush AccentForeground { get; } = Background;
-    public static IBrush Warning { get; } = Brush("#FFD08B");
-    public static IBrush Error { get; } = new ImmutableSolidColorBrush(ErrorColor);
-    public static IBrush CodeSurface { get; } = Brush("#0D1622");
-    public static IBrush Focus { get; } = Accent;
+    // Compatibility names for renderers and existing views.
+    public static IBrush Background => Canvas;
+    public static IBrush RaisedSurface => SurfaceElevated;
+    public static IBrush Border => BorderSubtle;
+    public static IBrush Text => TextPrimary;
+    public static IBrush Muted => TextSecondary;
+    public static IBrush AccentForeground => Canvas;
+    public static IBrush Focus => Accent;
 
-    public static FontFamily ReadingFont { get; } = new("Segoe UI");
-    public static FontFamily CodeFont { get; } = new("Consolas");
+    // These are bundled assets, not Windows-installed fonts or network URLs.
+    public static FontFamily ReadingFont { get; } = new("avares://Intuvis/Assets/Fonts/Inter#Inter");
+    public static FontFamily CodeFont { get; } = new("avares://Intuvis/Assets/Fonts/JetBrainsMono#JetBrains Mono");
 
     public const double SpacingXs = 4;
     public const double SpacingSm = 8;
@@ -38,46 +55,222 @@ public static class PlayerTheme
     public const double SpacingLg = 20;
     public const double SpacingXl = 28;
     public const double ContentPadding = 28;
-    public const double CornerRadius = 8;
-    public const double ControlMinHeight = 40;
+    public const double CornerRadius = 10;
+    public const double ControlCornerRadius = 8;
+    public const double ControlMinHeight = 36;
+    public const double IconButtonSize = 36;
+    public const double IconSize = 18;
+    public const double BrandSize = 16;
+    public const double MetadataSize = 12;
     public const double CaptionSize = 13;
     public const double ControlSize = 14;
     public const double BodySize = 17;
+    public const double LineHeightBody = 27;
     public const double CodeSize = 15;
+    public const double SectionSize = 18;
     public const double HeadingSize = 22;
-    public const double TitleSize = 30;
+    public const double TitleSize = 32;
     public const double FocusThickness = 2;
     public const double SplitMinRegionWidth = 320;
 
-    // These host-owned durations are never provided by a presentation document.
-    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(200);
-    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(160);
-    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(160);
-    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(220);
+    // Host-owned durations: never supplied by a presentation document.
+    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(240);
+    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(180);
+    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(180);
+    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(260);
+    public static TimeSpan InteractionDuration { get; } = TimeSpan.FromMilliseconds(120);
 
     /// <summary>
-    /// Apply before creating controls. Intuvis deliberately uses a single dark learning surface
-    /// in the MVP. The app-level motion toggle is separate from theme and document state.
-    /// If the host already supplies FluentTheme, preserve it instead of adding another.
+    /// Apply before creating controls. Native Fluent control templates retain platform input and semantics;
+    /// a small set of explicit player-owned classes refines typography, shapes and interaction feedback.
     /// </summary>
     public static void Apply(Application app)
     {
         ArgumentNullException.ThrowIfNull(app);
         app.RequestedThemeVariant = ThemeVariant.Dark;
 
-        if (app.Styles.OfType<FluentTheme>().Any())
+        if (!app.Styles.OfType<FluentTheme>().Any())
+        {
+            var fluent = new FluentTheme
+            {
+                DensityStyle = DensityStyle.Compact
+            };
+            fluent.Palettes[ThemeVariant.Dark] = new ColorPaletteResources
+            {
+                Accent = ColorOf(Accent),
+                RegionColor = ColorOf(Canvas),
+                ErrorText = ColorOf(Error),
+                BaseHigh = ColorOf(TextPrimary),
+                BaseMediumHigh = ColorOf(TextSecondary),
+                BaseMedium = ColorOf(TextMuted),
+                BaseMediumLow = ColorOf(BorderStrong),
+                BaseLow = ColorOf(BorderSubtle),
+                AltHigh = ColorOf(Canvas),
+                AltMediumHigh = ColorOf(Surface),
+                AltMedium = ColorOf(SurfaceElevated),
+                AltMediumLow = ColorOf(SurfaceInteractive),
+                AltLow = ColorOf(BorderSubtle)
+            };
+            app.Styles.Add(fluent);
+        }
+
+        if (app.Resources.ContainsKey("Player.Canvas"))
             return;
 
-        var fluent = new FluentTheme();
-        fluent.Palettes[ThemeVariant.Dark] = new ColorPaletteResources
-        {
-            Accent = AccentColor,
-            RegionColor = BackgroundColor,
-            ErrorText = ErrorColor
-        };
-        app.Styles.Add(fluent);
+        RegisterTokens(app);
+        RegisterControlStyles(app);
     }
 
+    private static void RegisterTokens(Application app)
+    {
+        // One source of truth for resource bindings and code-created controls.
+        foreach (var (name, value) in new (string, object)[]
+        {
+            (nameof(Canvas), Canvas), (nameof(Surface), Surface), (nameof(SurfaceElevated), SurfaceElevated),
+            (nameof(SurfaceInteractive), SurfaceInteractive), (nameof(BorderSubtle), BorderSubtle), (nameof(BorderStrong), BorderStrong),
+            (nameof(Accent), Accent), (nameof(AccentSecondary), AccentSecondary), (nameof(AccentSurface), AccentSurface),
+            (nameof(TextPrimary), TextPrimary), (nameof(TextSecondary), TextSecondary), (nameof(TextMuted), TextMuted),
+            (nameof(Success), Success), (nameof(Warning), Warning), (nameof(Error), Error), (nameof(Information), Information),
+            (nameof(CodeSurface), CodeSurface), (nameof(Focus), Focus), (nameof(AccentForeground), AccentForeground),
+            (nameof(AccentHover), AccentHover), (nameof(ErrorSurface), ErrorSurface), (nameof(ErrorPressed), ErrorPressed),
+            (nameof(ReadingFont), ReadingFont), (nameof(CodeFont), CodeFont),
+            (nameof(SpacingXs), SpacingXs), (nameof(SpacingSm), SpacingSm), (nameof(SpacingMd), SpacingMd),
+            (nameof(SpacingLg), SpacingLg), (nameof(SpacingXl), SpacingXl),
+            (nameof(CornerRadius), new CornerRadius(CornerRadius)), (nameof(ControlCornerRadius), new CornerRadius(ControlCornerRadius)),
+            (nameof(ContentPadding), ContentPadding), (nameof(ControlMinHeight), ControlMinHeight), (nameof(IconButtonSize), IconButtonSize),
+            (nameof(BrandSize), BrandSize), (nameof(TitleSize), TitleSize), (nameof(HeadingSize), HeadingSize),
+            (nameof(SectionSize), SectionSize), (nameof(BodySize), BodySize), (nameof(LineHeightBody), LineHeightBody),
+            (nameof(CodeSize), CodeSize), (nameof(CaptionSize), CaptionSize), (nameof(MetadataSize), MetadataSize),
+            (nameof(ControlSize), ControlSize), (nameof(IconSize), IconSize), (nameof(FocusThickness), FocusThickness)
+        })
+            app.Resources["Player." + name] = value;
+    }
+
+    private static void RegisterControlStyles(Application app)
+    {
+        app.Styles.Add(new Style(s => s.OfType<TextBlock>())
+        {
+            Setters = { new Setter(TextBlock.FontFamilyProperty, ReadingFont) }
+        });
+        app.Styles.Add(new Style(s => s.OfType<TextBox>())
+        {
+            Setters =
+            {
+                new Setter(TextBox.FontFamilyProperty, ReadingFont),
+                new Setter(TextBox.ForegroundProperty, TextPrimary),
+                new Setter(TextBox.BackgroundProperty, Surface),
+                new Setter(TextBox.BorderBrushProperty, BorderStrong),
+                new Setter(TextBox.CornerRadiusProperty, new CornerRadius(ControlCornerRadius)),
+                new Setter(TextBox.FontSizeProperty, ControlSize)
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<CheckBox>())
+        {
+            Setters = { new Setter(CheckBox.FontFamilyProperty, ReadingFont), new Setter(CheckBox.ForegroundProperty, TextPrimary) }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ToggleSwitch>())
+        {
+            Setters = { new Setter(ToggleSwitch.FontFamilyProperty, ReadingFont), new Setter(ToggleSwitch.ForegroundProperty, TextPrimary) }
+        });
+        app.Styles.Add(new Style(s => s.OfType<Button>())
+        {
+            Setters =
+            {
+                new Setter(Button.FontFamilyProperty, ReadingFont),
+                new Setter(Button.FontSizeProperty, ControlSize),
+                new Setter(Button.FontWeightProperty, FontWeight.Medium),
+                new Setter(Button.BackgroundProperty, SurfaceInteractive),
+                new Setter(Button.ForegroundProperty, TextPrimary),
+                new Setter(Button.BorderBrushProperty, BorderStrong),
+                new Setter(Button.BorderThicknessProperty, new Thickness(1)),
+                new Setter(Button.CornerRadiusProperty, new CornerRadius(ControlCornerRadius)),
+                new Setter(Button.MinHeightProperty, ControlMinHeight),
+                new Setter(Button.PaddingProperty, new Thickness(SpacingMd, SpacingXs)),
+                new Setter(Button.HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
+                new Setter(Button.VerticalContentAlignmentProperty, VerticalAlignment.Center),
+                // Focus indicator is defined below, so suppress only the redundant button adorner.
+                new Setter(Control.FocusAdornerProperty, null)
+            }
+        });
+
+        // Fluent paints its hover/pressed appearance on the ContentPresenter, not the Button.
+        // Target that native template part explicitly so class-based states remain consistent.
+        AddVariant("quiet", Brushes.Transparent, TextSecondary, Brushes.Transparent, SurfaceInteractive, AccentSurface, TextPrimary);
+        AddVariant("primary", Accent, AccentForeground, Accent, AccentHover, AccentSecondary, AccentForeground);
+        AddVariant("chrome", Brushes.Transparent, TextSecondary, Brushes.Transparent, SurfaceInteractive, SurfaceElevated, TextPrimary);
+        AddVariant("danger", Brushes.Transparent, Error, Brushes.Transparent, ErrorSurface, ErrorPressed, Error);
+        app.Styles.Add(new Style(s => s.OfType<Button>().Class("icon"))
+        {
+            Setters =
+            {
+                new Setter(Button.MinHeightProperty, IconButtonSize),
+                new Setter(Button.MinWidthProperty, IconButtonSize),
+                new Setter(Button.PaddingProperty, new Thickness(SpacingSm))
+            }
+        });
+
+        // Covers unclassified native buttons too (dialogs, legacy call sites).
+        app.Styles.Add(new Style(s => s.OfType<Button>().Class(":disabled")
+            .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+        {
+            Setters =
+            {
+                new Setter(ContentPresenter.BackgroundProperty, SurfaceElevated),
+                new Setter(ContentPresenter.ForegroundProperty, TextMuted),
+                new Setter(ContentPresenter.BorderBrushProperty, BorderSubtle)
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<Button>().Class(":focus-visible")
+            .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+        {
+            Setters =
+            {
+                new Setter(ContentPresenter.BorderBrushProperty, Focus),
+                new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(FocusThickness))
+            }
+        });
+        // Filled primary buttons need a dark focus ring to remain visible against violet.
+        app.Styles.Add(new Style(s => s.OfType<Button>().Class("primary").Class(":focus-visible")
+            .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+        {
+            Setters =
+            {
+                new Setter(ContentPresenter.BorderBrushProperty, AccentForeground),
+                new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(FocusThickness))
+            }
+        });
+
+        void AddVariant(string name, IBrush background, IBrush foreground, IBrush border,
+            IBrush hover, IBrush pressed, IBrush activeForeground)
+        {
+            app.Styles.Add(new Style(s => s.OfType<Button>().Class(name))
+            {
+                Setters =
+                {
+                    new Setter(Button.BackgroundProperty, background),
+                    new Setter(Button.ForegroundProperty, foreground),
+                    new Setter(Button.BorderBrushProperty, border)
+                }
+            });
+            AddState(":pointerover", hover);
+            AddState(":pressed", pressed);
+            void AddState(string state, IBrush stateBackground)
+            {
+                app.Styles.Add(new Style(s => s.OfType<Button>().Class(name).Class(state)
+                    .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+                {
+                    Setters =
+                    {
+                        new Setter(ContentPresenter.BackgroundProperty, stateBackground),
+                        new Setter(ContentPresenter.ForegroundProperty, activeForeground),
+                        new Setter(ContentPresenter.BorderBrushProperty, border)
+                    }
+                });
+            }
+        }
+    }
+
+    private static Color ColorOf(IBrush brush) => ((ISolidColorBrush)brush).Color;
     private static IBrush Brush(string value) => new ImmutableSolidColorBrush(Color.Parse(value));
 }
 

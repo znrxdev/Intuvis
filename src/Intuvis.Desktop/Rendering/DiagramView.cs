@@ -16,9 +16,9 @@ namespace Intuvis.Desktop.Rendering;
 /// </summary>
 internal sealed class DiagramView : Control, IDisposable
 {
-    private static readonly Pen EdgePen = new(PlayerTheme.Muted, 1.8);
-    private static readonly Pen NodePen = new(PlayerTheme.Border, 1.4);
-    private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 3);
+    private static readonly Pen EdgePen = new(PlayerTheme.TextMuted, 1.6);
+    private static readonly Pen NodePen = new(PlayerTheme.TextMuted, 1.1);
+    private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 2.4);
     private readonly DiagramElement _diagram;
     private readonly Dictionary<string, Rect> _rectangles;
     private readonly Dictionary<string, Rect> _targetRectangles;
@@ -105,8 +105,9 @@ internal sealed class DiagramView : Control, IDisposable
         if (_disposed) return;
 
         var viewport = new Rect(0, 0, Width, Height);
-        context.DrawRectangle(PlayerTheme.CodeSurface, null, viewport);
+        context.DrawRectangle(PlayerTheme.Canvas, null, viewport);
         using var clip = context.PushClip(viewport);
+        DrawGrid(context, viewport);
 
         // Connections behind the nodes. Labels are drawn last to remain legible.
         var edgeLabels = new List<(string Text, Point Anchor)>();
@@ -126,23 +127,32 @@ internal sealed class DiagramView : Control, IDisposable
             DrawEdgeLabel(context, text, anchor);
     }
 
+    private static void DrawGrid(DrawingContext context, Rect viewport)
+    {
+        // Keep the background quiet, and cap drawing cost for large logical viewports.
+        double spacing = Math.Max(24, Math.Sqrt(viewport.Width * viewport.Height / 500));
+        using var opacity = context.PushOpacity(0.30);
+        for (double y = spacing / 2; y < viewport.Height; y += spacing)
+            for (double x = spacing / 2; x < viewport.Width; x += spacing)
+                context.DrawEllipse(PlayerTheme.BorderStrong, null, new Point(x, y), 0.9, 0.9);
+    }
+
     private void DrawNode(DrawingContext context, DiagramNode node)
     {
         var rect = _rectangles[node.Id];
         bool highlighted = _emphasis.Contains(node.Id);
         bool hasText = rect.Width > 7 && rect.Height > 8;
-        var radius = Math.Min(6, Math.Min(rect.Width, rect.Height) / 4);
-        context.DrawRectangle(PlayerTheme.Surface, NodePen, rect, radius, radius);
+        DrawNodeSurface(context, rect, PlayerTheme.SurfaceElevated, NodePen, 0.72);
         double strength = Lerp(_previousEmphasis.Contains(node.Id) ? 1 : 0, highlighted ? 1 : 0);
         if (strength > 0)
         {
             using var emphasisOpacity = context.PushOpacity(strength);
-            context.DrawRectangle(PlayerTheme.RaisedSurface, HighlightPen, rect, radius, radius);
+            DrawNodeSurface(context, rect, PlayerTheme.AccentSurface, HighlightPen);
         }
 
         if (!hasText) return; // The complete label remains in the text summary.
-        double padding = Math.Min(6, Math.Min(rect.Width, rect.Height) * 0.12);
-        double fontSize = Math.Max(7, Math.Min(PlayerTheme.BodySize, rect.Height * 0.66));
+        double padding = Math.Min(PlayerTheme.SpacingSm, Math.Min(rect.Width, rect.Height) * 0.12);
+        double fontSize = Math.Max(7, Math.Min(PlayerTheme.SectionSize, (rect.Height - 2 * padding) * 0.55));
         var text = new FormattedText((highlighted ? "* " : "") + node.Text,
             CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(PlayerTheme.ReadingFont, FontStyle.Normal,
@@ -157,6 +167,24 @@ internal sealed class DiagramView : Control, IDisposable
         using var clip = context.PushClip(rect);
         context.DrawText(text, new Point(rect.X + padding,
             rect.Y + Math.Max(padding, (rect.Height - text.Height) / 2)));
+    }
+
+    private static double NodeRadius(Rect rect) =>
+        Math.Min(PlayerTheme.CornerRadius, Math.Min(rect.Width, rect.Height) / 4);
+
+    private static void DrawNodeSurface(DrawingContext context, Rect rect, IBrush fill, Pen border, double borderOpacity = 1)
+    {
+        double radius = NodeRadius(rect);
+        context.DrawRectangle(fill, null, rect, radius, radius);
+
+        // Inset the stroke so authored nodes at the viewport boundary retain their outline.
+        double inset = border.Thickness / 2;
+        if (rect.Width <= 2 * inset || rect.Height <= 2 * inset) return;
+        var inner = new Rect(rect.X + inset, rect.Y + inset,
+            rect.Width - 2 * inset, rect.Height - 2 * inset);
+        double innerRadius = Math.Max(0, radius - inset);
+        using var outlineOpacity = context.PushOpacity(borderOpacity);
+        context.DrawRectangle(null, border, inner, innerRadius, innerRadius);
     }
 
     private double LaneOffset(DiagramEdge edge)
@@ -178,17 +206,21 @@ internal sealed class DiagramView : Control, IDisposable
         Vector direction = to.Center - from.Center;
         if (direction.Length > 0.001)
         {
-            var start = RectangleExit(from, direction);
-            var end = RectangleExit(to, -direction);
+            var start = NodeExit(from, direction);
+            var end = NodeExit(to, -direction);
             Vector gap = end - start;
             if ((gap.X * direction.X + gap.Y * direction.Y) > 0.001)
             {
                 if (Math.Abs(laneOffset) < 0.001) return [start, end];
                 var normal = new Vector(-direction.Y, direction.X) / direction.Length;
                 var mid = from.Center + direction / 2 + normal * laneOffset;
-                mid = new Point(Math.Clamp(mid.X, 0, Width), Math.Clamp(mid.Y, 0, Height));
-                return [RectangleExit(from, mid - from.Center), mid,
-                    RectangleExit(to, mid - to.Center)];
+                // Leave a little room for visible connector strokes at the viewport edge.
+                double marginX = Math.Min(3, Width / 2);
+                double marginY = Math.Min(3, Height / 2);
+                mid = new Point(Math.Clamp(mid.X, marginX, Width - marginX),
+                    Math.Clamp(mid.Y, marginY, Height - marginY));
+                return [NodeExit(from, mid - from.Center), mid,
+                    NodeExit(to, mid - to.Center)];
             }
         }
 
@@ -234,13 +266,35 @@ internal sealed class DiagramView : Control, IDisposable
         return double.IsFinite(t) ? rect.Center + direction * t : rect.Center;
     }
 
+    // Route to the drawn rounded boundary, not the invisible rectangular corner.
+    // The rectangle still comes exclusively from the interpolated logical state.
+    private static Point NodeExit(Rect rect, Vector direction)
+    {
+        var exit = RectangleExit(rect, direction);
+        double radius = NodeRadius(rect);
+        if (direction.Length < 0.001 || radius <= 0) return exit;
+
+        Vector local = exit - rect.Center;
+        double innerX = rect.Width / 2 - radius;
+        double innerY = rect.Height / 2 - radius;
+        if (Math.Abs(local.X) <= innerX || Math.Abs(local.Y) <= innerY) return exit;
+
+        var corner = new Vector(Math.Sign(local.X) * innerX, Math.Sign(local.Y) * innerY);
+        var unit = direction / direction.Length;
+        double projection = unit.X * corner.X + unit.Y * corner.Y;
+        double discriminant = radius * radius - (corner.X * corner.X + corner.Y * corner.Y - projection * projection);
+        if (discriminant < 0) return exit;
+        double distance = projection + Math.Sqrt(discriminant);
+        return distance >= 0 ? rect.Center + unit * distance : exit;
+    }
+
     private static void DrawArrow(DrawingContext context, Point from, Point tip)
     {
         Vector segment = tip - from;
         if (segment.Length < 0.001) return;
         var u = segment / segment.Length;
         var normal = new Vector(-u.Y, u.X);
-        double length = Math.Min(9, segment.Length);
+        double length = Math.Min(10, segment.Length);
         var back = tip - u * length;
         context.DrawLine(EdgePen, tip, back + normal * (length * 0.43));
         context.DrawLine(EdgePen, tip, back - normal * (length * 0.43));
@@ -265,16 +319,16 @@ internal sealed class DiagramView : Control, IDisposable
         if (Width < 20 || Height < 18) return;
         var text = new FormattedText(label, CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight, new Typeface(PlayerTheme.ReadingFont),
-            PlayerTheme.CaptionSize, PlayerTheme.Muted)
+            PlayerTheme.BodySize, PlayerTheme.TextSecondary)
         {
             MaxTextWidth = Math.Min(160, Width - 8),
             MaxLineCount = 1,
             Trimming = TextTrimming.CharacterEllipsis
         };
         double x = Math.Clamp(anchor.X - text.Width / 2, 4, Math.Max(4, Width - text.Width - 4));
-        double y = Math.Clamp(anchor.Y - text.Height - 3, 2, Math.Max(2, Height - text.Height - 2));
-        context.DrawRectangle(PlayerTheme.CodeSurface, null,
-            new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 3, 3);
+        double y = Math.Clamp(anchor.Y - text.Height - 4, 2, Math.Max(2, Height - text.Height - 2));
+        context.DrawRectangle(PlayerTheme.Canvas, null,
+            new Rect(x - 3, y - 1, text.Width + 6, text.Height + 2), 4, 4);
         context.DrawText(text, new Point(x, y));
     }
 

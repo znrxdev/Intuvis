@@ -67,8 +67,10 @@ internal sealed class FrameTransition : IDisposable
                 return;
             }
 
-            // Smoothstep: no overshoot, monotonic endpoints, zero endpoint velocity.
-            _setProgress(t * t * (3 - 2 * t));
+            // A restrained ease-out responds quickly and lands at zero velocity.
+            // Every concurrent effect receives exactly the same bounded scalar.
+            double remaining = 1 - t;
+            _setProgress(1 - remaining * remaining * (1 + 0.5 * t));
             if (!_disposed && IsRunning && generation == _generation)
             {
                 _owner.InvalidateVisual(); // Finite native sampling even for identical snapshots.
