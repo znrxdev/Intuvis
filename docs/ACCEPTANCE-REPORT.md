@@ -24,3 +24,15 @@ Decision: Stage 0 supports proceeding with the approved architecture. Use the ve
 ## Integrated acceptance (pending)
 
 Each AC-01 through AC-10 in MVP-SPECIFICATION.md is pending integration, automated tests and actual Windows checks. See subsequent entries at each completed stage. Do not interpret prototype evidence as integrated acceptance.
+
+### Stage 0 supplemental evidence
+
+The Code spike verified keyboard focus, read-only insertion prevention, synthetic clipboard copy, and scrolling. The Motion spike produced eleven passing headless assertions but did not exit normally; only the isolated probe was interrupted. This cleanup limitation is an explicit integrated Stage 3/6 risk, not a completed GUI verification.
+
+## Stage 1 — First vertical slice
+
+- Solution Release build: .NET 10 target, 0 warnings, 0 errors. Root independently ran VSTest: 83 passed, 0 failed, 0 skipped.
+- Agent A implemented bounded parser, text/code models, diagnostics and deterministic full-state session, independently exercised exact integral representations, normalized source and reversal. Agent E separately implemented 83 xUnit tests. Agent B authored independent fixtures including two external Stage 1 presentations. Agent D implemented and independently compiled native player theme; Agent C implemented apphost, file/clipboard import, navigation, read-only code and render pipeline. Agent F authored candidate external sample lessons for Stage 2 onward.
+- Actual built PlayerWindow exercised using Windows headless Skia: startup opened a quoted external file, next selected code, syntax-colored lines and marker visibly rendered (captured frame), valid unrelated pasted lesson replaced/reset the deck, malformed paste retained prior session and selected Step 2/2 with diagnostic, reverse worked, overlapping slow/new requests honored latest. Import commit made transactional, UI state only accepted after success; input cap references Core limit.
+- Stage 1 end-to-end data-to-render gate passed using headless Windows and compiled apphost. Native Windows window DPI/keyboard/real animation/manual acceptance remains pending.
+- The first Core implementation and tests are committed as c3ac525; this checkpoint adds the real Desktop application to the solution. Diagram composition and animation still await later stages.

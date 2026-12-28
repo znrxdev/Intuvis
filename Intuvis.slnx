@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Intuvis.Core/Intuvis.Core.csproj" />
+    <Project Path="src/Intuvis.Desktop/Intuvis.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Intuvis.Core.Tests/Intuvis.Core.Tests.csproj" />
