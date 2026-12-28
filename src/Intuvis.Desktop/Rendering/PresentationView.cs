@@ -37,7 +37,7 @@ internal sealed class PresentationView : IDisposable
     }
 
     private Control? CreateLayout(LayoutNode node, ResolvedState state,
-        IReadOnlyDictionary<string, PresentationElement> elements)
+        IReadOnlyDictionary<string, PresentationElement> elements, bool nested = false)
     {
         switch (node)
         {
@@ -48,13 +48,13 @@ internal sealed class PresentationView : IDisposable
                     AddEffect(p => element.Opacity = p, PlayerTheme.AppearanceDuration);
                 return element;
             case StackLayout group:
-                var stack = new StackPanel { Spacing = PlayerTheme.SpacingLg };
+                var stack = new StackPanel { Spacing = nested ? PlayerTheme.SpacingMd : PlayerTheme.SpacingLg };
                 foreach (var child in group.Children)
-                    if (CreateLayout(child, state, elements) is { } view) stack.Children.Add(view);
+                    if (CreateLayout(child, state, elements, nested: true) is { } view) stack.Children.Add(view);
                 return stack.Children.Count == 0 ? null : stack;
             case SplitLayout split:
-                var left = CreateLayout(split.Left, state, elements);
-                var right = CreateLayout(split.Right, state, elements);
+                var left = CreateLayout(split.Left, state, elements, nested: true);
+                var right = CreateLayout(split.Right, state, elements, nested: true);
                 if (left is null) return right;
                 if (right is null) return left;
                 return new ResponsiveSplitGrid(left, right, split.Ratio, StopAndSettle,

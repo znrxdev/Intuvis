@@ -55,4 +55,35 @@ public sealed class ExternalFixtureTests
         Assert.False(session.MovePrevious());
         Assert.False(session.Restart());
     }
+
+    [Fact]
+    public void EnumeratorTraceRestoresAuthoredPositionAndStateOnDirectJumps()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "samples", "enumerators.json");
+        var loaded = ParserTests.Load(File.ReadAllBytes(path));
+        Assert.True(loaded.Success);
+        var document = Assert.IsType<PresentationDocument>(loaded.Document);
+        var session = new PresentationSession(document);
+        int trace = Array.FindIndex(document.Slides.ToArray(), slide => slide.Id == "trace");
+        var nodeIds = new[] { "before", "item-1", "item-2", "item-3", "after" };
+        var stateIds = new[] { "before-state", "first-state", "second-state", "third-state", "end-state" };
+        var advance = new[] { "Not called", "true", "true", "true", "false" };
+        var currentValues = new[] { "Undefined", "10", "20", "30", "Undefined" };
+
+        foreach (int step in new[] { 4, 2, 0, 3, 1 })
+        {
+            Assert.True(session.MoveTo(trace, step));
+            var current = session.Current;
+            var cursor = current.GetNodeBounds("collection", "cursor");
+            var position = current.GetNodeBounds("collection", nodeIds[step]);
+            Assert.Equal(position.X * 2 + position.Width, cursor.X * 2 + cursor.Width);
+            Assert.True(cursor.Y + cursor.Height < position.Y);
+            Assert.Contains(new NodeEmphasis("collection", nodeIds[step]), current.Step.Emphasis);
+            Assert.Contains(new NodeEmphasis("collection", "cursor"), current.Step.Emphasis);
+            var authored = Assert.Single(current.Slide.Elements.OfType<TextElement>(),
+                element => stateIds.Contains(element.Id) && current.IsVisible(element.Id));
+            Assert.Equal(stateIds[step], authored.Id);
+            Assert.EndsWith($"MoveNext(): {advance[step]}\nCurrent: {currentValues[step]}", authored.Text);
+        }
+    }
 }

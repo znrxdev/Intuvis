@@ -249,8 +249,8 @@
         {
           "id": "heading",
           "kind": "text",
-          "role": "heading",
-          "text": "Illustrative trace - code is not executed"
+          "role": "caption",
+          "text": "Illustrative trace. The code is not executed."
         },
         {
           "id": "source",
@@ -281,15 +281,15 @@
           "kind": "diagram",
           "viewport": {
             "width": 800,
-            "height": 260
+            "height": 274
           },
           "nodes": [
             {
               "id": "before",
-              "text": "Before",
+              "text": "Before first",
               "bounds": {
-                "x": 10,
-                "y": 155,
+                "x": 20,
+                "y": 190,
                 "width": 120,
                 "height": 60
               }
@@ -298,8 +298,8 @@
               "id": "item-1",
               "text": "10",
               "bounds": {
-                "x": 170,
-                "y": 155,
+                "x": 180,
+                "y": 190,
                 "width": 120,
                 "height": 60
               }
@@ -308,8 +308,8 @@
               "id": "item-2",
               "text": "20",
               "bounds": {
-                "x": 330,
-                "y": 155,
+                "x": 340,
+                "y": 190,
                 "width": 120,
                 "height": 60
               }
@@ -318,40 +318,40 @@
               "id": "item-3",
               "text": "30",
               "bounds": {
-                "x": 490,
-                "y": 155,
+                "x": 500,
+                "y": 190,
                 "width": 120,
                 "height": 60
               }
             },
             {
               "id": "after",
-              "text": "After",
+              "text": "After end",
               "bounds": {
-                "x": 650,
-                "y": 155,
+                "x": 660,
+                "y": 190,
                 "width": 120,
                 "height": 60
               }
             },
             {
               "id": "cursor",
-              "text": "e",
+              "text": "Position",
               "bounds": {
-                "x": 45,
-                "y": 75,
-                "width": 50,
-                "height": 40
+                "x": 32,
+                "y": 140,
+                "width": 96,
+                "height": 38
               }
             },
             {
               "id": "owner",
-              "text": "Enumerator",
+              "text": "Enumerator e",
               "bounds": {
-                "x": 10,
-                "y": 10,
-                "width": 125,
-                "height": 40
+                "x": 300,
+                "y": 18,
+                "width": 200,
+                "height": 52
               }
             }
           ],
@@ -384,34 +384,40 @@
           ]
         },
         {
-          "id": "before-caption",
+          "id": "state-heading",
           "kind": "text",
-          "role": "caption",
-          "text": "Before the first item: MoveNext has not been called. Current has no meaningful value."
+          "role": "heading",
+          "text": "Illustrative state"
         },
         {
-          "id": "first-caption",
+          "id": "before-state",
           "kind": "text",
-          "role": "caption",
-          "text": "MoveNext returns true. Current is 10."
+          "role": "body",
+          "text": "Position: Before the first item\nMoveNext(): Not called\nCurrent: Undefined"
         },
         {
-          "id": "second-caption",
+          "id": "first-state",
           "kind": "text",
-          "role": "caption",
-          "text": "MoveNext returns true. Current is 20."
+          "role": "body",
+          "text": "Position: 0 (zero-based)\nMoveNext(): true\nCurrent: 10"
         },
         {
-          "id": "third-caption",
+          "id": "second-state",
           "kind": "text",
-          "role": "caption",
-          "text": "MoveNext returns true. Current is 30."
+          "role": "body",
+          "text": "Position: 1 (zero-based)\nMoveNext(): true\nCurrent: 20"
         },
         {
-          "id": "end-caption",
+          "id": "third-state",
           "kind": "text",
-          "role": "caption",
-          "text": "MoveNext returns false. Enumeration is finished; Current has no meaningful value."
+          "role": "body",
+          "text": "Position: 2 (zero-based)\nMoveNext(): true\nCurrent: 30"
+        },
+        {
+          "id": "end-state",
+          "kind": "text",
+          "role": "body",
+          "text": "Position: After the last item\nMoveNext(): false\nCurrent: Undefined"
         }
       ],
       "layout": {
@@ -430,30 +436,18 @@
                 "elementId": "source"
               },
               {
-                "kind": "element",
-                "elementId": "collection"
+                "kind": "stack",
+                "children": [
+                  { "kind": "element", "elementId": "collection" },
+                  { "kind": "element", "elementId": "state-heading" },
+                  { "kind": "element", "elementId": "before-state" },
+                  { "kind": "element", "elementId": "first-state" },
+                  { "kind": "element", "elementId": "second-state" },
+                  { "kind": "element", "elementId": "third-state" },
+                  { "kind": "element", "elementId": "end-state" }
+                ]
               }
             ]
-          },
-          {
-            "kind": "element",
-            "elementId": "before-caption"
-          },
-          {
-            "kind": "element",
-            "elementId": "first-caption"
-          },
-          {
-            "kind": "element",
-            "elementId": "second-caption"
-          },
-          {
-            "kind": "element",
-            "elementId": "third-caption"
-          },
-          {
-            "kind": "element",
-            "elementId": "end-caption"
           }
         ]
       },
@@ -464,12 +458,17 @@
             "heading",
             "source",
             "collection",
-            "before-caption"
+            "state-heading",
+            "before-state"
           ],
           "emphasis": [
             {
               "elementId": "collection",
               "nodeId": "before"
+            },
+            {
+              "elementId": "collection",
+              "nodeId": "cursor"
             }
           ]
         },
@@ -479,12 +478,17 @@
             "heading",
             "source",
             "collection",
-            "first-caption"
+            "state-heading",
+            "first-state"
           ],
           "emphasis": [
             {
               "elementId": "collection",
               "nodeId": "item-1"
+            },
+            {
+              "elementId": "collection",
+              "nodeId": "cursor"
             },
             {
               "elementId": "source",
@@ -498,8 +502,8 @@
             {
               "elementId": "collection",
               "nodeId": "cursor",
-              "x": 205,
-              "y": 75
+              "x": 192,
+              "y": 140
             }
           ]
         },
@@ -509,12 +513,17 @@
             "heading",
             "source",
             "collection",
-            "second-caption"
+            "state-heading",
+            "second-state"
           ],
           "emphasis": [
             {
               "elementId": "collection",
               "nodeId": "item-2"
+            },
+            {
+              "elementId": "collection",
+              "nodeId": "cursor"
             },
             {
               "elementId": "source",
@@ -528,8 +537,8 @@
             {
               "elementId": "collection",
               "nodeId": "cursor",
-              "x": 365,
-              "y": 75
+              "x": 352,
+              "y": 140
             }
           ]
         },
@@ -539,12 +548,17 @@
             "heading",
             "source",
             "collection",
-            "third-caption"
+            "state-heading",
+            "third-state"
           ],
           "emphasis": [
             {
               "elementId": "collection",
               "nodeId": "item-3"
+            },
+            {
+              "elementId": "collection",
+              "nodeId": "cursor"
             },
             {
               "elementId": "source",
@@ -558,8 +572,8 @@
             {
               "elementId": "collection",
               "nodeId": "cursor",
-              "x": 525,
-              "y": 75
+              "x": 512,
+              "y": 140
             }
           ]
         },
@@ -569,12 +583,17 @@
             "heading",
             "source",
             "collection",
-            "end-caption"
+            "state-heading",
+            "end-state"
           ],
           "emphasis": [
             {
               "elementId": "collection",
               "nodeId": "after"
+            },
+            {
+              "elementId": "collection",
+              "nodeId": "cursor"
             },
             {
               "elementId": "source",
@@ -588,8 +607,8 @@
             {
               "elementId": "collection",
               "nodeId": "cursor",
-              "x": 685,
-              "y": 75
+              "x": 672,
+              "y": 140
             }
           ]
         }

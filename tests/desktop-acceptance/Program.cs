@@ -97,6 +97,8 @@ internal static class Program
         var rectangles = Field<Dictionary<string, Rect>>(moving, "_rectangles");
         var target = Session().Current.GetNodeBounds("collection", "cursor");
         Check(!ReferenceEquals(beforeMotion, moving) && rectangles["cursor"].X != target.X, "logical state advances ahead of rendered motion");
+        CheckMovingConnector(moving, (DiagramElement)Session().Current.Slide.Elements.Single(e => e.Id == "collection"), rectangles);
+        CheckRoutingFallbacks(moving.GetType().Assembly);
         Click(Next());
         FindButton("Previous").Focus();
         window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
@@ -195,6 +197,51 @@ internal static class Program
         Check(Position() == (99, 99), "long decks bring the selected slide and timeline step into view");
         Click(FindButton("Close presentation"));
         Check(slides.ItemCount == 0 && steps.ItemCount == 0 && !explorer.IsVisible, "closing clears both navigation surfaces");
+    }
+
+    private static void CheckMovingConnector(Control view, DiagramElement diagram, Dictionary<string, Rect> rectangles)
+    {
+        var getRoute = view.GetType().GetMethod("GetRoute", Instance)!;
+        var setProgress = view.GetType().GetMethod("SetProgress", Instance)!;
+        var authored = diagram.Edges.Single(edge => edge.Id == "tracks");
+        var edgeRoutes = (System.Collections.IDictionary)view.GetType().GetField("_edgeRoutes", Instance)!.GetValue(view)!;
+        Check(edgeRoutes.Count == diagram.Edges.Length, "the renderer routes only the authored edges");
+
+        var attached = true;
+        foreach (double progress in new[] { 0d, 0.5, 1d })
+        {
+            setProgress.Invoke(view, [progress]);
+            var ports = (Point[])getRoute.Invoke(view, [authored])!;
+            var from = rectangles[authored.From];
+            var to = rectangles[authored.To];
+            attached &= ports.Length == 4 && ports[0] == new Point(from.Center.X, from.Bottom) &&
+                ports[^1] == new Point(to.Center.X, to.Top) &&
+                ports.Zip(ports.Skip(1)).All(leg => leg.First.X == leg.Second.X || leg.First.Y == leg.Second.Y);
+        }
+        Check(attached, "orthogonal connector stays attached at the start, during interpolation and at the target");
+    }
+
+    private static void CheckRoutingFallbacks(Assembly desktop)
+    {
+        var routing = desktop.GetType("Intuvis.Desktop.Rendering.DiagramRouting")!;
+        var chooseAxis = routing.GetMethod("PreferredAxis", Static)!;
+        var route = routing.GetMethod("Route", Static)!;
+        var viewport = new Size(400, 300);
+        Point[] GetRoute(Rect from, Rect to, double lane) =>
+            (Point[])route.Invoke(null, [from, to, viewport, chooseAxis.Invoke(null, [from, to]), lane])!;
+
+        var a = new Rect(30, 40, 80, 60);
+        var b = new Rect(250, 40, 80, 60);
+        var straight = GetRoute(a, b, 0);
+        var forward = GetRoute(a, b, -10);
+        var reverse = GetRoute(b, a, 10);
+        Check(straight.SequenceEqual(new[] { new Point(a.Right, a.Center.Y), new Point(b.Left, b.Center.Y) }) &&
+            forward[0].Y != reverse[^1].Y, "aligned edges stay straight and reciprocal edges use separate ports");
+
+        var coincident = GetRoute(a, a, 0);
+        Check(coincident.All(point => double.IsFinite(point.X) && double.IsFinite(point.Y)) &&
+            coincident[0].X == a.Right && coincident[^1].X == a.Right && coincident[0] != coincident[^1],
+            "coincident nodes still have a finite directed route with distinct ports");
     }
 
     private static string LongPresentation(string source)

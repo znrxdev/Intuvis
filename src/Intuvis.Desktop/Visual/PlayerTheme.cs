@@ -41,6 +41,7 @@ public static class PlayerTheme
     public static IBrush OverlayScrim { get; } = Brush("#AA0C0E14");
     public static IBrush DiagramCanvas { get; } = Brush("#121421");
     public static IBrush DiagramGrid { get; } = Brush("#4A4761");
+    public static IBrush DiagramHalo { get; } = Brush("#2DB3A3FF");
     public static IBrush NoteSurface { get; } = Brush("#192631");
     public static IBrush WarningNoteSurface { get; } = Brush("#2A261F");
 
@@ -142,7 +143,8 @@ public static class PlayerTheme
             (nameof(Success), Success), (nameof(Warning), Warning), (nameof(Error), Error), (nameof(Information), Information),
             (nameof(CodeSurface), CodeSurface), (nameof(Focus), Focus), (nameof(AccentForeground), AccentForeground),
             (nameof(AccentHover), AccentHover), (nameof(ErrorSurface), ErrorSurface), (nameof(ErrorPressed), ErrorPressed),
-            (nameof(OverlayScrim), OverlayScrim), (nameof(DiagramCanvas), DiagramCanvas), (nameof(DiagramGrid), DiagramGrid),
+            (nameof(OverlayScrim), OverlayScrim), (nameof(DiagramCanvas), DiagramCanvas),
+            (nameof(DiagramGrid), DiagramGrid), (nameof(DiagramHalo), DiagramHalo),
             (nameof(NoteSurface), NoteSurface), (nameof(WarningNoteSurface), WarningNoteSurface),
             (nameof(ReadingFont), ReadingFont), (nameof(CodeFont), CodeFont),
             (nameof(SpacingXs), SpacingXs), (nameof(SpacingSm), SpacingSm), (nameof(SpacingMd), SpacingMd),
@@ -312,18 +314,31 @@ public static class PlayerTheme
         {
             Setters =
             {
-                new Setter(ListBoxItem.TemplateProperty, new FuncControlTemplate<ListBoxItem>((_, _) => new ContentPresenter
+                new Setter(ListBoxItem.TemplateProperty, new FuncControlTemplate<ListBoxItem>((_, _) => new Grid
                 {
-                    Name = "PART_ContentPresenter",
-                    [!ContentPresenter.ContentProperty] = new TemplateBinding(ListBoxItem.ContentProperty),
-                    [!ContentPresenter.BackgroundProperty] = new TemplateBinding(ListBoxItem.BackgroundProperty),
-                    [!ContentPresenter.BorderBrushProperty] = new TemplateBinding(ListBoxItem.BorderBrushProperty),
-                    [!ContentPresenter.BorderThicknessProperty] = new TemplateBinding(ListBoxItem.BorderThicknessProperty),
-                    [!ContentPresenter.CornerRadiusProperty] = new TemplateBinding(ListBoxItem.CornerRadiusProperty),
-                    [!ContentPresenter.PaddingProperty] = new TemplateBinding(ListBoxItem.PaddingProperty),
-                    [!ContentPresenter.ForegroundProperty] = new TemplateBinding(ListBoxItem.ForegroundProperty),
-                    [!ContentPresenter.HorizontalContentAlignmentProperty] = new TemplateBinding(ListBoxItem.HorizontalContentAlignmentProperty),
-                    VerticalContentAlignment = VerticalAlignment.Center
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                    Children =
+                    {
+                        new Border
+                        {
+                            Name = "TimelineConnector", IsHitTestVisible = false, Height = 1,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            [Grid.ColumnProperty] = 1
+                        },
+                        new ContentPresenter
+                        {
+                            Name = "PART_ContentPresenter",
+                            [!ContentPresenter.ContentProperty] = new TemplateBinding(ListBoxItem.ContentProperty),
+                            [!ContentPresenter.BackgroundProperty] = new TemplateBinding(ListBoxItem.BackgroundProperty),
+                            [!ContentPresenter.BorderBrushProperty] = new TemplateBinding(ListBoxItem.BorderBrushProperty),
+                            [!ContentPresenter.BorderThicknessProperty] = new TemplateBinding(ListBoxItem.BorderThicknessProperty),
+                            [!ContentPresenter.CornerRadiusProperty] = new TemplateBinding(ListBoxItem.CornerRadiusProperty),
+                            [!ContentPresenter.PaddingProperty] = new TemplateBinding(ListBoxItem.PaddingProperty),
+                            [!ContentPresenter.ForegroundProperty] = new TemplateBinding(ListBoxItem.ForegroundProperty),
+                            [!ContentPresenter.HorizontalContentAlignmentProperty] = new TemplateBinding(ListBoxItem.HorizontalContentAlignmentProperty),
+                            VerticalContentAlignment = VerticalAlignment.Center
+                        }
+                    }
                 })),
                 new Setter(ListBoxItem.FocusAdornerProperty, null)
             }
@@ -356,7 +371,6 @@ public static class PlayerTheme
             {
                 new Setter(ListBoxItem.WidthProperty, 34d),
                 new Setter(ListBoxItem.HeightProperty, 28d),
-                new Setter(ListBoxItem.MarginProperty, new Thickness(0, 0, SpacingXs, 0)),
                 new Setter(ListBoxItem.PaddingProperty, default(Thickness)),
                 new Setter(ListBoxItem.FontSizeProperty, MetadataSize),
                 new Setter(ListBoxItem.FontWeightProperty, FontWeight.SemiBold),
@@ -368,6 +382,28 @@ public static class PlayerTheme
         AddState(":pointerover", SurfaceInteractive, BorderStrong, TextPrimary);
         AddState(":pressed", SurfaceElevated, AccentSecondary, Accent);
         AddState(":selected", AccentSurface, AccentSecondary, Accent);
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("slide-choice").Class(":selected"))
+        {
+            Setters = { new Setter(ListBoxItem.BorderThicknessProperty, new Thickness(2, 1, 1, 1)) }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("timeline-linked"))
+        {
+            Setters = { new Setter(ListBoxItem.WidthProperty, 40d) }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("timeline-linked")
+            .Template().OfType<Border>().Name("TimelineConnector"))
+        {
+            Setters =
+            {
+                new Setter(Avalonia.Controls.Border.WidthProperty, 6d),
+                new Setter(Avalonia.Controls.Border.BackgroundProperty, BorderStrong)
+            }
+        });
+        app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("timeline-linked").Class("visited")
+            .Template().OfType<Border>().Name("TimelineConnector"))
+        {
+            Setters = { new Setter(Avalonia.Controls.Border.BackgroundProperty, AccentSecondary) }
+        });
         app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("lesson-choice").Class(":focus-visible"))
         {
             Setters =

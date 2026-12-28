@@ -16,10 +16,11 @@ namespace Intuvis.Desktop.Rendering;
 /// </summary>
 internal sealed class DiagramView : Control, IDisposable
 {
-    private static readonly Pen EdgePen = new(PlayerTheme.TextMuted, 1.6);
-    private static readonly Pen ActiveEdgePen = new(PlayerTheme.AccentSecondary, 2);
+    private static readonly Pen EdgePen = new(PlayerTheme.TextMuted, 1.65, lineCap: PenLineCap.Round);
+    private static readonly Pen ActiveEdgePen = new(PlayerTheme.AccentSecondary, 2.2, lineCap: PenLineCap.Round);
     private static readonly Pen NodePen = new(PlayerTheme.TextMuted, 1.1);
     private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 2.4);
+    private static readonly Pen HaloPen = new(PlayerTheme.DiagramHalo, 9);
     private readonly DiagramElement _diagram;
     private readonly Dictionary<string, Rect> _rectangles;
     private readonly Dictionary<string, Rect> _targetRectangles;
@@ -27,7 +28,9 @@ internal sealed class DiagramView : Control, IDisposable
     private readonly HashSet<string> _previousEmphasis;
     private double _progress = 1;
     private readonly HashSet<string> _emphasis;
-    private readonly Dictionary<string, double> _edgeLanes;
+    private readonly Dictionary<string, (DiagramRouting.Axis Axis, double Lane)> _edgeRoutes;
+    private readonly Dictionary<string, FormattedText> _nodeLabels;
+    private readonly Dictionary<string, FormattedText> _edgeLabels;
     private bool _disposed;
 
     public DiagramView(DiagramElement diagram, ResolvedState target,
@@ -67,11 +70,19 @@ internal sealed class DiagramView : Control, IDisposable
         _rectangles = new Dictionary<string, Rect>(_targetRectangles, StringComparer.Ordinal);
         if (canAnimate) SetProgress(0);
 
-        _edgeLanes = diagram.Edges.ToDictionary(e => e.Id, LaneOffset, StringComparer.Ordinal);
+        var authoredBounds = diagram.Nodes.ToDictionary(n => n.Id,
+            n => new Rect(n.Bounds.X, n.Bounds.Y, n.Bounds.Width, n.Bounds.Height), StringComparer.Ordinal);
+        _edgeRoutes = diagram.Edges.ToDictionary(e => e.Id,
+            e => (DiagramRouting.PreferredAxis(authoredBounds[e.From], authoredBounds[e.To]), LaneOffset(e)),
+            StringComparer.Ordinal);
+        _nodeLabels = diagram.Nodes.Where(n => n.Bounds.Width > 7 && n.Bounds.Height > 8)
+            .ToDictionary(n => n.Id, CreateNodeLabel, StringComparer.Ordinal);
+        _edgeLabels = diagram.Edges.Where(e => !string.IsNullOrWhiteSpace(e.Label) && Width >= 20 && Height >= 18)
+            .ToDictionary(e => e.Id, e => CreateEdgeLabel(e.Label!), StringComparer.Ordinal);
         AccessibilitySummary = MakeSummary();
         AutomationProperties.SetName(this, AccessibilitySummary);
         AutomationProperties.SetHelpText(this,
-            "Directed diagram. Highlighted nodes are marked with an asterisk.");
+            "Directed diagram. Highlighted nodes use a brighter outline and, where there is room, a dot.");
     }
 
     // The host may also expose this as selectable/readable text below the diagram.
@@ -111,21 +122,24 @@ internal sealed class DiagramView : Control, IDisposable
         DrawGrid(context, viewport);
 
         // Connections behind the nodes. Labels are drawn last to remain legible.
-        var edgeLabels = new List<(string Text, Point Anchor)>();
+        var edgeLabels = new List<(FormattedText Text, Point Anchor)>();
         foreach (var edge in _diagram.Edges)
         {
-            var route = GetRoute(_rectangles[edge.From], _rectangles[edge.To], _edgeLanes[edge.Id]);
-            DrawConnector(context, route, EdgePen);
+            var route = GetRoute(edge);
+            var path = DiagramRouting.RoundedPath(route);
+            DrawConnector(context, route, path, EdgePen);
             double strength = Math.Max(EmphasisStrength(edge.From), EmphasisStrength(edge.To));
             if (strength > 0)
             {
                 using var opacity = context.PushOpacity(strength * 0.8);
-                DrawConnector(context, route, ActiveEdgePen);
+                DrawConnector(context, route, path, ActiveEdgePen);
             }
-            if (!string.IsNullOrWhiteSpace(edge.Label))
-                edgeLabels.Add((edge.Label, route.Length == 3 ? route[1] : LongestSegmentMidpoint(route)));
+            if (_edgeLabels.TryGetValue(edge.Id, out var label))
+                edgeLabels.Add((label, LongestSegmentMidpoint(route)));
         }
 
+        foreach (var node in _diagram.Nodes)
+            DrawHalo(context, node.Id);
         foreach (var node in _diagram.Nodes)
             DrawNode(context, node);
         foreach (var (text, anchor) in edgeLabels)
@@ -135,54 +149,77 @@ internal sealed class DiagramView : Control, IDisposable
     private static void DrawGrid(DrawingContext context, Rect viewport)
     {
         // Keep the background quiet, and cap drawing cost for large logical viewports.
-        double spacing = Math.Max(24, Math.Sqrt(viewport.Width * viewport.Height / 500));
-        using var opacity = context.PushOpacity(0.58);
+        double spacing = Math.Max(22, Math.Sqrt(viewport.Width * viewport.Height / 520));
+        using var opacity = context.PushOpacity(0.68);
         for (double y = spacing / 2; y < viewport.Height; y += spacing)
             for (double x = spacing / 2; x < viewport.Width; x += spacing)
-                context.DrawEllipse(PlayerTheme.DiagramGrid, null, new Point(x, y), 1, 1);
+                context.DrawEllipse(PlayerTheme.DiagramGrid, null, new Point(x, y), 0.95, 0.95);
     }
 
     private double EmphasisStrength(string id) =>
         Lerp(_previousEmphasis.Contains(id) ? 1 : 0, _emphasis.Contains(id) ? 1 : 0);
 
+    private void DrawHalo(DrawingContext context, string id)
+    {
+        double strength = EmphasisStrength(id);
+        if (strength <= 0) return;
+        var rect = _rectangles[id];
+        var radius = DiagramRouting.NodeRadius(rect);
+        using var opacity = context.PushOpacity(strength);
+        context.DrawRectangle(null, HaloPen, rect, radius, radius);
+    }
+
     private void DrawNode(DrawingContext context, DiagramNode node)
     {
         var rect = _rectangles[node.Id];
-        bool highlighted = _emphasis.Contains(node.Id);
-        bool hasText = rect.Width > 7 && rect.Height > 8;
         DrawNodeSurface(context, rect, PlayerTheme.SurfaceElevated, NodePen, 0.72);
         double strength = EmphasisStrength(node.Id);
         if (strength > 0)
         {
             using var emphasisOpacity = context.PushOpacity(strength);
             DrawNodeSurface(context, rect, PlayerTheme.AccentSurface, HighlightPen);
+            if (rect.Width >= 26 && rect.Height >= 28)
+                context.DrawEllipse(PlayerTheme.Accent, null, new Point(rect.X + 8, rect.Y + 8), 2.3, 2.3);
         }
 
-        if (!hasText) return; // The complete label remains in the text summary.
-        double padding = Math.Min(PlayerTheme.SpacingSm, Math.Min(rect.Width, rect.Height) * 0.12);
-        double fontSize = Math.Max(7, Math.Min(PlayerTheme.SectionSize, (rect.Height - 2 * padding) * 0.55));
-        var text = new FormattedText((highlighted ? "* " : "") + node.Text,
-            CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(PlayerTheme.ReadingFont, FontStyle.Normal,
-                highlighted ? FontWeight.SemiBold : FontWeight.Normal),
-            fontSize, PlayerTheme.Text)
-        {
-            MaxTextWidth = Math.Max(1, rect.Width - 2 * padding),
-            MaxTextHeight = Math.Max(1, rect.Height - 2 * padding),
-            TextAlignment = TextAlignment.Center,
-            Trimming = TextTrimming.CharacterEllipsis
-        };
+        if (!_nodeLabels.TryGetValue(node.Id, out var label)) return;
         using var clip = context.PushClip(rect);
-        context.DrawText(text, new Point(rect.X + padding,
-            rect.Y + Math.Max(padding, (rect.Height - text.Height) / 2)));
+        context.DrawText(label, new Point(rect.X + LabelPadding(rect.Width, rect.Height),
+            rect.Y + Math.Max(0, (rect.Height - label.Height) / 2)));
     }
 
-    private static double NodeRadius(Rect rect) =>
-        Math.Min(PlayerTheme.CornerRadius, Math.Min(rect.Width, rect.Height) / 4);
+    private static double LabelPadding(double width, double height) =>
+        Math.Min(PlayerTheme.SpacingSm, Math.Min(width, height) * 0.12);
+
+    private FormattedText CreateNodeLabel(DiagramNode node)
+    {
+        var bounds = node.Bounds;
+        double padding = LabelPadding(bounds.Width, bounds.Height);
+        double fontSize = Math.Max(7, Math.Min(20, (bounds.Height - 2 * padding) * 0.55));
+        double textWidth = Math.Max(1, bounds.Width - 2 * padding);
+        var measured = Format(fontSize, FontWeight.SemiBold);
+        // Fit common short labels on one line at both weights. Keep a readable
+        // type size for longer labels and let the bounded text formatter wrap them.
+        double fittedSize = measured.Width > textWidth
+            ? Math.Max(Math.Min(15, fontSize), fontSize * textWidth / (measured.Width + 1))
+            : fontSize;
+        var text = _emphasis.Contains(node.Id) && fittedSize == fontSize
+            ? measured
+            : Format(fittedSize, _emphasis.Contains(node.Id) ? FontWeight.SemiBold : FontWeight.Normal);
+        text.MaxTextWidth = textWidth;
+        text.MaxTextHeight = Math.Max(1, bounds.Height - 2 * padding);
+        text.TextAlignment = TextAlignment.Center;
+        text.Trimming = TextTrimming.CharacterEllipsis;
+        return text;
+
+        FormattedText Format(double size, FontWeight weight) => new(node.Text,
+            CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(PlayerTheme.ReadingFont, FontStyle.Normal, weight), size, PlayerTheme.Text);
+    }
 
     private static void DrawNodeSurface(DrawingContext context, Rect rect, IBrush fill, Pen border, double borderOpacity = 1)
     {
-        double radius = NodeRadius(rect);
+        double radius = DiagramRouting.NodeRadius(rect);
         context.DrawRectangle(fill, null, rect, radius, radius);
 
         // Inset the stroke so authored nodes at the viewport boundary retain their outline.
@@ -206,101 +243,28 @@ internal sealed class DiagramView : Control, IDisposable
         if (siblings.Length <= 1) return 0;
         int index = Array.FindIndex(siblings, e => e.Id == edge.Id);
         double lane = (index / (double)(siblings.Length - 1) - 0.5) * 40;
-        return string.CompareOrdinal(edge.From, edge.To) <= 0 ? lane : -lane;
+        return lane;
     }
 
-    private Point[] GetRoute(Rect from, Rect to, double laneOffset)
+    private Point[] GetRoute(DiagramEdge edge)
     {
-        Vector direction = to.Center - from.Center;
-        if (direction.Length > 0.001)
+        var (axis, lane) = _edgeRoutes[edge.Id];
+        return DiagramRouting.Route(_rectangles[edge.From], _rectangles[edge.To], new Size(Width, Height), axis, lane);
+    }
+
+    private static void DrawConnector(DrawingContext context, Point[] route, Geometry? path, Pen pen)
+    {
+        if (path is null) context.DrawLine(pen, route[0], route[^1]);
+        else context.DrawGeometry(null, pen, path);
+
+        // The last nonzero segment is the arrow's incoming tangent.
+        for (int i = route.Length - 2; i >= 0; i--)
         {
-            var start = NodeExit(from, direction);
-            var end = NodeExit(to, -direction);
-            Vector gap = end - start;
-            if ((gap.X * direction.X + gap.Y * direction.Y) > 0.001)
-            {
-                if (Math.Abs(laneOffset) < 0.001) return [start, end];
-                var normal = new Vector(-direction.Y, direction.X) / direction.Length;
-                var mid = from.Center + direction / 2 + normal * laneOffset;
-                // Leave a little room for visible connector strokes at the viewport edge.
-                double marginX = Math.Min(3, Width / 2);
-                double marginY = Math.Min(3, Height / 2);
-                mid = new Point(Math.Clamp(mid.X, marginX, Width - marginX),
-                    Math.Clamp(mid.Y, marginY, Height - marginY));
-                return [NodeExit(from, mid - from.Center), mid,
-                    NodeExit(to, mid - to.Center)];
-            }
+            Vector tangent = route[^1] - route[i];
+            if (tangent.Length < 0.001) continue;
+            DrawArrow(context, route[i], route[^1], pen);
+            break;
         }
-
-        // Overlapping or coincident centers are legal; bend around one side rather
-        // than attempting a zero-length normalization or drawing a reversed arrow.
-        // When no free margin exists, this best-effort route stays clipped to the viewport.
-        double freeRight = Width - Math.Max(from.Right, to.Right);
-        double freeLeft = Math.Min(from.Left, to.Left);
-        double freeBottom = Height - Math.Max(from.Bottom, to.Bottom);
-        double freeTop = Math.Min(from.Top, to.Top);
-        double room = Math.Max(Math.Max(freeRight, freeLeft), Math.Max(freeBottom, freeTop));
-        if (room == freeRight || room == freeLeft)
-        {
-            bool right = room == freeRight;
-            double fx = right ? from.Right : from.Left;
-            double tx = right ? to.Right : to.Left;
-            double lane = (right ? Math.Max(fx, tx) : Math.Min(fx, tx)) +
-                (right ? 1 : -1) * Math.Min(18, room * 0.8);
-            double fy = from.Top + from.Height / 3;
-            double ty = to.Top + to.Height * 2 / 3;
-            return [new Point(fx, fy), new Point(lane, fy), new Point(lane, ty), new Point(tx, ty)];
-        }
-        else
-        {
-            bool bottom = room == freeBottom;
-            double fy = bottom ? from.Bottom : from.Top;
-            double ty = bottom ? to.Bottom : to.Top;
-            double lane = (bottom ? Math.Max(fy, ty) : Math.Min(fy, ty)) +
-                (bottom ? 1 : -1) * Math.Min(18, room * 0.8);
-            double fx = from.Left + from.Width / 3;
-            double tx = to.Left + to.Width * 2 / 3;
-            return [new Point(fx, fy), new Point(fx, lane), new Point(tx, lane), new Point(tx, ty)];
-        }
-    }
-
-    internal static Point RectangleExit(Rect rect, Vector direction)
-    {
-        double tx = Math.Abs(direction.X) < 0.001 ? double.PositiveInfinity
-            : rect.Width / (2 * Math.Abs(direction.X));
-        double ty = Math.Abs(direction.Y) < 0.001 ? double.PositiveInfinity
-            : rect.Height / (2 * Math.Abs(direction.Y));
-        double t = Math.Min(tx, ty);
-        return double.IsFinite(t) ? rect.Center + direction * t : rect.Center;
-    }
-
-    // Route to the drawn rounded boundary, not the invisible rectangular corner.
-    // The rectangle still comes exclusively from the interpolated logical state.
-    private static Point NodeExit(Rect rect, Vector direction)
-    {
-        var exit = RectangleExit(rect, direction);
-        double radius = NodeRadius(rect);
-        if (direction.Length < 0.001 || radius <= 0) return exit;
-
-        Vector local = exit - rect.Center;
-        double innerX = rect.Width / 2 - radius;
-        double innerY = rect.Height / 2 - radius;
-        if (Math.Abs(local.X) <= innerX || Math.Abs(local.Y) <= innerY) return exit;
-
-        var corner = new Vector(Math.Sign(local.X) * innerX, Math.Sign(local.Y) * innerY);
-        var unit = direction / direction.Length;
-        double projection = unit.X * corner.X + unit.Y * corner.Y;
-        double discriminant = radius * radius - (corner.X * corner.X + corner.Y * corner.Y - projection * projection);
-        if (discriminant < 0) return exit;
-        double distance = projection + Math.Sqrt(discriminant);
-        return distance >= 0 ? rect.Center + unit * distance : exit;
-    }
-
-    private static void DrawConnector(DrawingContext context, Point[] route, Pen pen)
-    {
-        for (int i = 1; i < route.Length; i++)
-            context.DrawLine(pen, route[i - 1], route[i]);
-        DrawArrow(context, route[^2], route[^1], pen);
     }
 
     private static void DrawArrow(DrawingContext context, Point from, Point tip, Pen pen)
@@ -309,10 +273,10 @@ internal sealed class DiagramView : Control, IDisposable
         if (segment.Length < 0.001) return;
         var u = segment / segment.Length;
         var normal = new Vector(-u.Y, u.X);
-        double length = Math.Min(10, segment.Length);
+        double length = Math.Min(9, segment.Length);
         var back = tip - u * length;
-        context.DrawLine(pen, tip, back + normal * (length * 0.43));
-        context.DrawLine(pen, tip, back - normal * (length * 0.43));
+        context.DrawLine(pen, tip, back + normal * (length * 0.38));
+        context.DrawLine(pen, tip, back - normal * (length * 0.38));
     }
 
     private static Point LongestSegmentMidpoint(Point[] route)
@@ -329,17 +293,17 @@ internal sealed class DiagramView : Control, IDisposable
         return result;
     }
 
-    private void DrawEdgeLabel(DrawingContext context, string label, Point anchor)
-    {
-        if (Width < 20 || Height < 18) return;
-        var text = new FormattedText(label, CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight, new Typeface(PlayerTheme.ReadingFont),
-            PlayerTheme.BodySize, PlayerTheme.TextSecondary)
+    private FormattedText CreateEdgeLabel(string label) =>
+        new(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(PlayerTheme.ReadingFont), PlayerTheme.BodySize, PlayerTheme.TextSecondary)
         {
             MaxTextWidth = Math.Min(160, Width - 8),
             MaxLineCount = 1,
             Trimming = TextTrimming.CharacterEllipsis
         };
+
+    private void DrawEdgeLabel(DrawingContext context, FormattedText text, Point anchor)
+    {
         double x = Math.Clamp(anchor.X - text.Width / 2, 4, Math.Max(4, Width - text.Width - 4));
         double y = Math.Clamp(anchor.Y - text.Height - 4, 2, Math.Max(2, Height - text.Height - 2));
         context.DrawRectangle(PlayerTheme.DiagramCanvas, null,
@@ -349,13 +313,21 @@ internal sealed class DiagramView : Control, IDisposable
 
     private string MakeSummary()
     {
-        var names = _diagram.Nodes.ToDictionary(n => n.Id, n => $"{n.Text} ({n.Id})",
-            StringComparer.Ordinal);
-        var lines = new List<string> { "Diagram nodes:" };
-        foreach (var node in _diagram.Nodes)
-            lines.Add($"{names[node.Id]}{(_emphasis.Contains(node.Id) ? " [highlighted]" : "")}");
+        var repeatedLabels = _diagram.Nodes.GroupBy(n => n.Text, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        var names = _diagram.Nodes.ToDictionary(n => n.Id,
+            n => repeatedLabels.Contains(n.Text) ? $"{n.Text} ({n.Id})" : n.Text, StringComparer.Ordinal);
+        var lines = new List<string>();
+        if (_emphasis.Count > 0)
+        {
+            var highlighted = _diagram.Nodes.Where(n => _emphasis.Contains(n.Id)).Select(n => names[n.Id]);
+            lines.Add($"Highlighted: {string.Join(", ", highlighted)}");
+            lines.Add("");
+        }
+        lines.Add($"Nodes: {string.Join(", ", _diagram.Nodes.Select(node => names[node.Id]))}");
         if (!_diagram.Edges.IsEmpty)
         {
+            lines.Add("");
             lines.Add("Directed connections:");
             foreach (var edge in _diagram.Edges)
                 lines.Add($"{names[edge.From]} to {names[edge.To]}{(string.IsNullOrWhiteSpace(edge.Label) ? "" : $": {edge.Label}")}");

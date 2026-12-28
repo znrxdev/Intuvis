@@ -198,7 +198,7 @@ internal sealed partial class PlayerWindow
             }
             var stepCount = session?.Current.Slide.Steps.Length ?? 0;
             if (_steps.ItemCount != stepCount)
-                _steps.ItemsSource = Enumerable.Range(0, stepCount).Select(StepItem).ToArray();
+                _steps.ItemsSource = Enumerable.Range(0, stepCount).Select(index => StepItem(index, index + 1 < stepCount)).ToArray();
             _steps.IsVisible = stepCount > 1;
             _slides.SelectedIndex = session?.SlideIndex ?? -1;
             _steps.SelectedIndex = session?.StepIndex ?? -1;
@@ -241,9 +241,10 @@ internal sealed partial class PlayerWindow
         return item;
     }
 
-    private static ListBoxItem StepItem(int index)
+    private static ListBoxItem StepItem(int index, bool hasFollowingStep)
     {
         var item = new ListBoxItem { Content = (index + 1).ToString(), Classes = { "lesson-choice", "step-choice" } };
+        if (hasFollowingStep) item.Classes.Add("timeline-linked");
         var label = $"Step {index + 1}";
         AutomationProperties.SetName(item, label);
         ToolTip.SetTip(item, label);
