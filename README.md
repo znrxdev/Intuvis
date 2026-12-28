@@ -43,7 +43,7 @@ C# 14, .NET 10, Avalonia UI, AvaloniaEdit/TextMate (local C# grammar), and Syste
 
 ## Install on Windows
 
-Run the per-user installer from the repository root in PowerShell on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime.
+Run the per-user installer from the repository root with PowerShell 7 on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime.
 
 ```powershell
 .\scripts\Install-Intuvis.ps1
