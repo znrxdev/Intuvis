@@ -1,6 +1,6 @@
 # Obsidian Violet
 
-Intuvis uses a quiet dark shell, a violet primary action and distinct surfaces for source code and diagrams. The window displays the presentation title as context, followed by the slide title and the authored layout in reading order.
+Intuvis separates application actions, presentation context and the learning workspace into distinct regions. The slide explorer sits beside the authored content when space permits. Slide progress, the step timeline and the navigation actions share the footer.
 
 ## Color
 
@@ -17,11 +17,14 @@ Intuvis uses a quiet dark shell, a violet primary action and distinct surfaces f
 | Primary action, focus and emphasis | Primary Accent | `#B3A3FF` |
 | Primary action pressed | Secondary Accent | `#A99AF9` |
 | Primary action hover | Accent Hover | `#C4B5FD` |
-| Active node, welcome mark and selection | Accent Surface | `#25223C` |
+| Active node, welcome mark, selected slide and highlighted notes | Accent Surface | `#25223C` |
 | Main reading color | Text Primary | `#E8EAF2` |
 | Captions and document context | Text Secondary | `#959BAC` |
 | Gutter, secondary metadata and disabled controls | Text Muted | `#858DA1` |
-| Code editor and diagram frame | Code Surface | `#10131B` |
+| Code editor | Code Surface | `#10131B` |
+| Diagram viewport and dots | Diagram Canvas and Diagram Grid | `#121421` and `#4A4761` |
+| Informational and warning note surfaces | Note Surface and Warning Note Surface | `#192631` and `#2A261F` |
+| Background dimming under the narrow explorer | Overlay Scrim | `#AA0C0E14` |
 | Informational teaching notes | Information | `#A9D5FF` |
 | Authored runtime examples | Warning | `#EBCB8B` |
 | Authored compiler examples and player errors | Error | `#F38BA8` |
@@ -52,19 +55,23 @@ Spacing uses 4, 8, 12, 20 and 28 DIPs. The reading page uses 28 DIP side insets.
 
 The application bar groups Open JSON, Paste JSON, Settings and immersive mode ahead of the Windows caption controls. Secondary actions use readable vector marks with accessible names and tooltips. Icons share a 24-unit artboard and inherit the button foreground. The Windows caption uses Avalonia's native non-client roles for drag and window commands.
 
-The welcome view centers the Intuvis mark, tagline and import actions. During a lesson, the footer keeps slide and step counts separate. Its progress bar gives every slide an equal share and fills that share as the learner advances through its steps. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
+The welcome view centers the Intuvis mark, tagline and import actions. During a lesson, the context bar displays the authored presentation title with controls for the explorer and closing the presentation. The 228 DIP explorer lists authored titles and numbers with violet selection, visible keyboard focus and automatic scrolling to the current slide. Selecting a different slide opens its first step. Selecting the current slide keeps its step.
 
-The settings flyout hosts the animation toggle and its persistence feedback. Immersive mode keeps an exit control and the navigation footer. Its chrome changes preserve the current view, selection and reading scroll position. Real import or player errors appear above the reading area in a dismissible notice.
+The footer's bar tracks slide position. The step timeline uses numbered targets, a violet outline for the current step and tinted fills for steps before it. Longer timelines scroll horizontally and keep the selected step in view. Single-step slides retain the count without showing a redundant target. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
+
+The settings flyout hosts the animation toggle and its persistence feedback. Immersive mode hides the explorer while keeping the exit control, lesson context and navigation footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
 
 ## Code and diagrams
 
-The read-only AvaloniaEdit pane uses its own background, line numbers and local C# TextMate tokens. Source remains selectable and copyable. Emphasis fills the authored line and adds a rail in the gutter. Annotation dots share that gutter and align with rendered lines as the source scrolls. Notes below the editor show line or range, category, optional identifier and explanation. Compiler and runtime examples are explicitly labeled as authored. Short snippets fit without an empty vertical scroll range. Long lines and documents use local scrollbars.
+The read-only AvaloniaEdit pane uses a language heading, line numbers and local C# TextMate tokens. Learners can select source to copy, or use **Copy** for the full example. Emphasis fills the authored line and adds a rail in the gutter. Annotation dots follow the first visual row of their source line through wrapping and scrolling. Each line note shows its line or range, category, optional identifier and explanation. A note intersecting the active range receives an accent surface. Compiler and runtime notes keep distinct semantic labels and tints. Narrow panes wrap source visually while copying retains the original text. The editor fits measured visual lines up to a 420 DIP scroll budget.
 
-Diagrams retain their authored coordinate systems. Rounded nodes, directional arrowheads and labeled connectors sit on a dotted viewport. A compact disclosure exposes a selectable text description. A standalone diagram surface ends at the authored viewport width plus its frame. This keeps the water-cycle diagram compact on wide windows.
+Diagrams retain their authored coordinate systems. A titled panel groups rounded nodes, directional arrowheads, labeled connectors and the dotted viewport. Connectors touching an emphasized node take a restrained violet tint. The panel footer discloses a selectable description. The surface ends at the authored viewport width plus its frame when the diagram fits.
 
 ## Responsive layout
 
-The reading area scrolls independently of the top bar and footer. Prose-only slides use a centered column up to 820 DIPs. Single-column slides with media use up to 960 DIPs. Slides with a split can use up to 1,440 DIPs. Each visible split measures its own two regions against their readable minimum widths and stacks in authored order when space is insufficient.
+The reading area scrolls independently of the application bar, context, explorer and footer. Prose-only slides use a column up to 820 DIPs. Single-column slides with media use up to 960 DIPs. Slides with a split can use up to 1,440 DIPs. Each split uses its authored ratio when the regions fit. A region can borrow space to reach its readable minimum while maintaining the intended wider side, or the split stacks in authored order when space is insufficient.
+
+Below 1,040 DIPs the explorer opens over the lesson. Escape or a click outside dismisses it. Below 720 DIPs the footer places the timeline on its own row and keeps the primary action within reach. The minimum window remains 540 × 460 DIPs.
 
 Diagram viewports scale uniformly down to 72% and stop at the authored size on large windows. A narrower slot can scroll horizontally to preserve readable labels and reach all nodes. The main reading area remains vertically scrollable at the minimum 540 × 460 DIP window size.
 
@@ -72,6 +79,6 @@ Diagram viewports scale uniformly down to 72% and stop at the authored size on l
 
 Incoming slide fade, reveal and emphasis have 240 ms, 180 ms and 180 ms time budgets. Diagram motion has a 260 ms budget. When effects share a view, the longest applicable budget drives a single eased progress value. Nodes, connector endpoints and arrowheads derive from the same interpolated rectangles on each frame.
 
-The player requests native animation frames only while an effect runs. The selected document state takes effect immediately. Navigation, replacement, resize reflow and disabling motion cancel or settle the previous effect. Imports and Restart open directly at the selected state. Settings can turn presentation motion off and persists the choice outside the lesson.
+The player requests native animation frames only while an effect runs. The selected document state takes effect immediately. Navigation, replacement, resize reflow and disabling motion cancel or settle the previous effect. A direct jump to a different slide or a non-adjacent step renders the chosen state immediately. Adjacent step selections can use the same transition as Continue and Previous. Sidebar collapse and timeline selection provide immediate feedback. Settings can turn presentation motion off and persists the choice outside the lesson.
 
 See the [visual acceptance report](VISUAL-ACCEPTANCE.md) for screenshots and verification limits.

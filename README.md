@@ -22,8 +22,9 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 
 1. Choose a subject and write or generate a document using the [authoring guide](docs/AUTHORING-GUIDE.md) and [v1 JSON Schema](schemas/presentation.v1.schema.json).
 2. Save the JSON locally and open it using the desktop application or its integrated play command.
-3. Navigate with Previous, Continue, Next slide and Restart, or use the Left and Right arrows outside the code editor. Turn off presentation animations in Settings whenever preferred.
-4. Enter immersive mode from the top bar or with F11. Press Escape to return to the standard player without losing your place.
+3. Choose a slide in the explorer or choose an authored step in the footer timeline. Selecting a different slide opens its first step.
+4. Use Previous, Continue, Next slide and Restart to review the lesson. Left and Right also work while focus is on the reading area or player actions. Turn off presentation animations in Settings whenever preferred.
+5. Enter immersive mode from the top bar or with F11. Press Escape to restore the workspace without losing your place.
 
 ## Implemented capabilities
 
@@ -34,7 +35,7 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 - Authored compiler-error and runtime-exception examples, not actual compiler/debugger output.
 - Renderer-owned slide/reveal/highlight transitions and diagram movement; persistent animation toggle.
 - Formal Draft 2020-12 schema, semantic validator, sample lessons and English authoring documentation.
-- Obsidian Violet Windows shell with a welcome view, slide and step progress, compact settings, and immersive mode.
+- Obsidian Violet learning workspace with a welcome view, collapsible slide explorer, interactive step timeline, compact settings and immersive mode.
 
 Not implemented or planned as MVP functionality: arbitrary code execution, a lesson editor, advanced animation timelines, integrations with AI providers, external assets, cloud accounts or telemetry.
 
