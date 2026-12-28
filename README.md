@@ -4,7 +4,7 @@
 
 ## Overview
 
-Intuvis is a personal, experimental, open-source data-driven learning engine that turns structured JSON into interactive visual learning experiences. It is developed primarily to support its author's own learning process and made publicly available for anyone who finds the approach useful or interesting.
+Intuvis v0.1.0 is the first functional prototype of a personal, open-source learning engine. It turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The application version is **0.1.0**. Presentation documents continue to use **`schemaVersion: 1`**.
 
 ## Origin and Design Philosophy
 
@@ -37,20 +37,50 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 - Formal Draft 2020-12 schema, semantic validator, sample lessons and English authoring documentation.
 - Obsidian Violet learning workspace with a welcome view, collapsible slide explorer, interactive step timeline, compact settings and immersive mode.
 
-Not implemented or planned as MVP functionality: arbitrary code execution, a lesson editor, advanced animation timelines, integrations with AI providers, external assets, cloud accounts or telemetry.
-
 ## Technology Stack
 
 C# 14, .NET 10, Avalonia UI, AvaloniaEdit/TextMate (local C# grammar), and System.Text.Json. Core has no desktop or AI dependency. Optional Python tooling is used only for independent schema conformance tests.
 
-## Build and play on Windows
+## Install on Windows
 
-Use the .NET 10 SDK or a compatible newer SDK and the .NET 10 runtime.
+Run the per-user installer from the repository root in PowerShell on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime.
+
+```powershell
+.\scripts\Install-Intuvis.ps1
+```
+
+The installer publishes to `%LOCALAPPDATA%\Programs\Intuvis` and adds that folder once to the current user's PATH. It uses the same location for updates. Close Intuvis before reinstalling. The installer retains the previous installation in a sibling `Intuvis.backup-<id>` folder.
+
+Open a fresh CMD or PowerShell from Windows after installation. An already running terminal or a new tab in an existing terminal host may still have its original environment. Restart that host if it still reports that the command is missing.
+
+## CLI usage
+
+In CMD, use `where` to see the resolved executable.
+
+```cmd
+where intuvis
+intuvis
+intuvis play "C:\Lessons\lesson.json"
+intuvis play ".\lesson with spaces.json"
+```
+
+In PowerShell, use `Get-Command` to see the resolved executable.
+
+```powershell
+Get-Command intuvis
+intuvis
+intuvis play "C:\Lessons\lesson.json"
+```
+
+With no arguments, Intuvis opens the welcome screen. `play` opens a local JSON file and resolves relative paths from the calling shell's working directory. Use quotes around paths with spaces. The [sample lessons](samples/README.md) include an enumerator trace and an unrelated water-cycle example.
+
+## Build and verify
 
 ```powershell
 dotnet restore Intuvis.slnx
 dotnet build Intuvis.slnx -c Release --no-restore
 dotnet test Intuvis.slnx -c Release --no-build --no-restore
+dotnet run --project tests/desktop-acceptance/DesktopAcceptance.csproj -c Release
 dotnet run --project src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release --no-build -- play "$((Resolve-Path ./samples/enumerators.json).Path)"
 ```
 
@@ -66,7 +96,11 @@ From the repository root in Windows CMD:
 artifacts\win-x64\Intuvis.exe play "%CD%\samples\enumerators.json"
 ```
 
-If Intuvis.exe is already on PATH, use `intuvis play "C:\Lessons\lesson.json"`. The application does not modify PATH. Launch without arguments for Open JSON or Paste JSON. The [sample lessons](samples/README.md) include an unrelated water-cycle example.
+Independent JSON Schema checks use Python. Follow the setup and run instructions for the [schema parity suite](tests/schema-parity/README.md).
+
+## Author presentations
+
+Start with a sample or create a JSON document with `schemaVersion: 1`. Define slides, content and complete step states in authored order. Use the formal schema for structural checks and open the lesson in Intuvis for semantic validation and visual review. [Authoring guide](docs/AUTHORING-GUIDE.md) · [Formal JSON Schema](schemas/presentation.v1.schema.json) · [Presentation contract](docs/PRESENTATION-CONTRACT.md)
 
 ## Code map
 
@@ -81,9 +115,11 @@ If Intuvis.exe is already on PATH, use `intuvis play "C:\Lessons\lesson.json"`. 
 | tests/desktop-acceptance | Isolated headless desktop behavior checks. |
 | docs | [Architecture](docs/ARCHITECTURE.md), [contract](docs/PRESENTATION-CONTRACT.md), [authoring guide](docs/AUTHORING-GUIDE.md), [design system](docs/DESIGN-SYSTEM.md) and [Windows visual acceptance](docs/VISUAL-ACCEPTANCE.md). |
 
-## Project Status
+## Known limitations
 
-This development branch contains the Obsidian Violet redesign of the experimental MVP. See the [visual acceptance report](docs/VISUAL-ACCEPTANCE.md) for verified behavior, Windows captures and remaining checks.
+- The command opens the Windows desktop player. Argument and import errors appear in the window.
+- Lessons are authored in an external editor. The interpreter displays declarative examples and authored state. Code execution, runtime inspection and external assets are outside the v1 contract.
+- Dense diagrams can have crossing connectors or overlapping labels. Physical 280 Hz frame pacing, cross-monitor DPI transitions and screen-reader narration remain unverified. [Windows visual acceptance](docs/VISUAL-ACCEPTANCE.md)
 
 ## License
 
