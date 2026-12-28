@@ -1,0 +1,26 @@
+# Intuvis — Implementation and Acceptance Evidence
+
+Status: Work in progress. This report distinguishes measured prototype evidence from integrated application verification. No release or merge is authorized.
+
+## Repository and environment
+
+- Dedicated branch: feature/mvp-implementation; approved documentation baseline aa248262c9a2fbdebb2f5944ab80b8aed815d38a. The main baseline remains c36b98983c9146f7bcebf5741d5e9e5f177824f6.
+- Independent Windows checkout; no other project modified.
+- Windows version 10.0.26300.0, installed SDK 11.0.101; .NET 10.0.16 runtime and reference pack present. Projects explicitly target net10.0 with C# 14. This is not a claim that the .NET 10 SDK is installed.
+
+## Stage 0 — Isolated technical spikes
+
+| Workstream | Actual result | Limitations |
+|---|---|---|
+| A Core | net10.0/C# 14 restore and compile succeeded; process used .NET 10.0.16, reported PASS duplicate property rejection, immutable array and C#14 null-conditional assignment. Intentional probe nullable warning; no compile errors. | Probe, not integrated implementation. |
+| B Contract/schema | JsonSchema.Net 9.7.3 restored and executed a disposable Draft 2020-12 offline corpus. Valid integral spellings 1, 1.0, 1e0 recognized; fractional numbers rejected; Unicode scalar length, closed fields and local refs verified. Duplicate names rejected by preparse. External reference intentionally denied via registry. | Package license includes additional commercial binary usage terms; no runtime dependency selected. Huge exponent and lone escaped surrogate can throw; Core must handle safely. |
+| C Desktop/rendering | Actual Windows headless probe: Avalonia/desktop/fluent/headless 12.2.2 with Avalonia.AvaloniaEdit+TextMate 12.0.0 restored without warnings, built without errors/warnings, local C# grammar yielded scoped tokens, read-only/line numbers/selection present, marker geometry and scroll worked. Windows apphost accepted quoted play path. Earlier Avalonia 12.0.0 restore reported NU1903, so updated family and rechecked. | Headless frame capture and startup invocation, not manual Windows desktop acceptance. |
+| D Motion/UX | Actual Windows headless restore/build/run: native split fallback, finite crossfade/reveal/highlight, shared-progress diagram interpolation and attached connector geometry, reverse/cancellation and disabled motion settling tested in isolated prototype. | Not yet integrated; no visible user-window verification or FPS claim. |
+| E QA/security | Actual net10.0/C#14 parse spike. Escaped duplicate alias rejected, trailing comments/commas rejected, malformed Unicode and astral scalar semantics observed, integral spellings require exact numeric token handling, decimal/double rounding cannot be relied on, explicit BOM handling needed, cancellation honored. | Test corpus to exercise implemented validator independently. |
+| F Education | Eleven-beat enumerator fixture plan and unrelated water-cycle example, four visual storyboard states and concrete expected positions. Checked source documentation. | Expected states only, not output from running Intuvis. |
+
+Decision: Stage 0 supports proceeding with the approved architecture. Use the verified Avalonia family and editor package combination. Continue precise structural checks in Core; formal schema/parity tools are evaluated at Stage 4. Timings and native GUI acceptance remain unmeasured.
+
+## Integrated acceptance (pending)
+
+Each AC-01 through AC-10 in MVP-SPECIFICATION.md is pending integration, automated tests and actual Windows checks. See subsequent entries at each completed stage. Do not interpret prototype evidence as integrated acceptance.
