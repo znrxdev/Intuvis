@@ -1,6 +1,6 @@
 # Intuvis — MVP Implementation Plan
 
-**Status:** Proposed delivery sequence for author approval. No source code, solution, schema file, package or workflow is created in this review.
+**Status:** Author-approved staged implementation plan; implementation checkpoints and remaining verification limits are recorded in the acceptance report.
 
 ## Goal and constraints
 

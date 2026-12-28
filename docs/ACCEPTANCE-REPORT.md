@@ -1,6 +1,6 @@
 # Intuvis — Implementation and Acceptance Evidence
 
-Status: Work in progress. This report distinguishes measured prototype evidence from integrated application verification. No release or merge is authorized.
+Status: Functional MVP candidate delivered on the dedicated branch; explicit manual verification gaps remain. This report distinguishes measured prototype evidence from integrated application verification. No release or merge is authorized.
 
 ## Repository and environment
 
@@ -21,9 +21,9 @@ Status: Work in progress. This report distinguishes measured prototype evidence 
 
 Decision: Stage 0 supports proceeding with the approved architecture. Use the verified Avalonia family and editor package combination. Continue precise structural checks in Core; formal schema/parity tools are evaluated at Stage 4. Timings and native GUI acceptance remain unmeasured.
 
-## Integrated acceptance (pending)
+## Integrated acceptance baseline
 
-Each AC-01 through AC-10 in MVP-SPECIFICATION.md is pending integration, automated tests and actual Windows checks. See subsequent entries at each completed stage. Do not interpret prototype evidence as integrated acceptance.
+The following staged results distinguish integrated tests from manual verification. The final acceptance matrix records the remaining gaps. Do not interpret prototype evidence as integrated acceptance.
 
 ### Stage 0 supplemental evidence
 
@@ -65,3 +65,28 @@ The Code spike verified keyboard focus, read-only insertion prevention, syntheti
 - The guide explains complete authoring documents, explicit layouts, stable IDs, absolute positions, semantic validation, troubleshooting and AI-neutral generation. All four complete guide/contract JSON examples passed both validators in Stage 4. Sample README documents build/play, controls and learning references.
 - Root launched the actual Windows Intuvis app from CMD with the enumerator JSON. Native accessibility state confirmed all eight slides through the final summary, compiler/runtime illustrative annotations, trace diagram and disabled Next at the endpoint; checkbox disabled/re-enabled motion; app window closed. Native screenshots inspected at approximately 1102x792 and 1920x1032 window dimensions. Large view shows full diagram; smaller view supports scrolling. No display configuration changed.
 - Stage 5 gate met for content, schema, Core and native reference playback. Network-disconnected and full DPI matrix remain explicit Stage 6 manual checks.
+
+## Stage 6 - Final acceptance and handoff
+
+The actual Release build was published as a framework-dependent Windows x64 apphost with .NET 10 target. The native published executable opened the absolute water-cycle path from CMD and navigated all six states; the final Next was disabled. Native Open JSON replaced that deck with the enumerator sample and reset to slide 1; the keyboard Left key returned from slide 2 to slide 1. A separate copied JSON with changed title and a filename containing spaces was passed as a quoted absolute CMD path; native UI displayed the changed title without recompiling. Both native test windows were closed. The earlier relative-path CLI run and headless clipboard tests were also successful. No global PATH, display, network settings or unrelated projects were changed.
+
+The full v1 functional scope FR-01 through FR-12 is implemented. Evidence by acceptance criterion:
+
+| ID | Result | Scope of evidence and remaining checks |
+| --- | --- | --- |
+| AC-01 | Partial manual verification | Actual Windows CMD relative and absolute paths, including spaces; native Open JSON; changed external content without rebuilding; headless explicit Paste. No physical network-disconnected run or native OS clipboard test. Core and schema evaluator ran in a network-restricted environment; no runtime AI/network dependency or document-driven fetch in app-owned code. |
+| AC-02 | Pass | Both external lessons rendered through the same generic parser/session and renderer, native and headless. Independent source review found no lesson-specific rendering or document-driven execution, dynamic loading, process/network access or arbitrary assets. |
+| AC-03 | Pass with manual limits | All 22 states visited, exact forward/backward/restart projection verified by Core. Native reference playback/endpoint/keyboard reverse observed; headless read-only, selection, copy, line markers/scroll and resize checked. No exhaustive native copy/scroll test across all DPI values. |
+| AC-04 | Pass | Native wide/normal layouts and integrated headless wide/narrow reflow, hidden child collapse and scroll; malformed references rejected by Core before rendering, bounded local geometry verified. |
+| AC-05 | Pass (integrated headless plus native navigation) | All four transitions observed at intermediate and final rendered states, synchronized edge geometry, cancellation/reversal/resize/close/import, persistent Off and exact final assignment. Native toggle and navigation observed; no physical-monitor frame-pacing/FPS benchmark. |
+| AC-06 | Pass | 145 xUnit tests (syntax, Unicode, exact numeric representations, bounds, semantic reference checks, deterministic projections), independent invalid fixtures; actual headless invalid and overlapping import retained selected state and honored latest request. Diagnostics distinct from fictional code errors. |
+| AC-07 | Pass | Formal Draft 2020-12 meta-schema, 49 independent evaluator cases and same 49 actual Core outcomes, local-only references, four complete doc examples and both samples. Core owns semantic/raw-input limits; parity tooling is test-only. |
+| AC-08 | Partial manual verification | Actual approximately 1102x792 and 1920x1032 window sizes and native keyboard navigation verified; headless 620/1100 layout checks. No full physical 1280x720/1920x1080 by 100/125/150 percent Windows scale matrix or comprehensive contrast/accessibility audit. Display settings left unchanged. |
+| AC-09 | Pass for measured target | Two 10-warm-import runs mean 14.65 and 15.89 ms with preloaded bytes and motion Off. 147 visual descendants at equivalent state after repeated cycles; no stale view/handler behavior observed. This is not a GC-leak, disk latency, memory or physical display benchmark. |
+| AC-10 | Pass for contract and authoring artifacts | English README, versioned schema, authoring guide and both samples; code comments/default app-owned UI in English. AI-assisted and directly authored content use the same importer; examples independently validated. No runtime author skill/provider dependency. |
+
+Independent security review confirmed no app-owned process execution, runtime compilation, network requests, arbitrary external asset loading or dynamic type/assembly resolution. Explicit local file/clipboard acquisition and app-owned animation preference storage are the intended IO. NuGet advisory lookup succeeded at Stage 3 (no known advisories returned); a final independent restricted-network repeat could not reach api.nuget.org, so do not construe earlier results as a fresh guarantee. The final package versions are unchanged from the Stage 3 check.
+
+The only production projects are Intuvis.Core and Intuvis.Desktop; Intuvis.Core.Tests is the single test project. The optional pinned Python structural evaluator is developer-only, chosen after reviewing candidate runtime validation dependencies. The UI/UX reference is design-time guidance, not installed in the app. No schema downloads, user-supplied code execution, commercial infrastructure, CI/CD, public release, global install or merge to main.
+
+Final build and test run: Release, 0 warnings, 0 errors, 145 tests passed, 0 failed/skipped. Independent schema parity: 49/49, meta-schema and reference denial verified. Windows publish output contains the apphost and dependencies; keep the folder together. Functional MVP candidate ready for author review; AC-01 and AC-08 retain explicit manual verification gaps. The original design baseline is preserved at aa248262.

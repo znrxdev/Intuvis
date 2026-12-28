@@ -1,7 +1,7 @@
 # Intuvis — MVP Specification
 
 **Revision:** 2 (author-approved direction, December 28, 2026)  
-**Status:** Consolidated design baseline for author review. No implementation is authorized or implied.
+**Status:** Author-approved requirements baseline for the implemented MVP development branch. See the acceptance report for actual verification results; no release or merge is implied.
 
 ## Purpose
 

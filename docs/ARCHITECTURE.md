@@ -1,6 +1,6 @@
 # Intuvis — Architecture
 
-**Status:** Accepted architectural direction with consolidated design details proposed for review. No implementation exists in this deliverable.
+**Status:** Author-approved architectural baseline implemented on feature/mvp-implementation. See the acceptance report for actual implementation choices and verification limits.
 
 ## Principles and solution structure
 

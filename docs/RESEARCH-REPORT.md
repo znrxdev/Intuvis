@@ -1,6 +1,6 @@
 # Intuvis — Research and Decision Report
 
-**Status:** Consolidated proposal for author review following the December 28, 2026 approval of the general architecture and four scope adjustments. Repository implementation has not begun.
+**Status:** Historical design research and author-approved architectural direction from December 28, 2026. See the acceptance report for subsequent implementation evidence.
 
 ## Research provenance and method
 
