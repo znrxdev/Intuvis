@@ -4,7 +4,9 @@
 
 ## Overview
 
-Intuvis v0.1.0 is the first functional prototype of a personal, open-source learning engine. It turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The application version is **0.1.0**. Presentation documents continue to use **`schemaVersion: 1`**.
+Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.1** build. Presentation documents continue to use **`schemaVersion: 1`**.
+
+The Cognitive Learning Experience experiment adds optional Guided Focus, Refocus (Ctrl+R), a choice of reading font and presentation density, and content-aware layouts. The experiment uses its own preferences under `%LOCALAPPDATA%\Intuvis.Cognitive`. Its learning outcomes remain a subject for personal evaluation. See the [research](docs/research/COGNITIVE-LEARNING-RESEARCH.md), [design](docs/COGNITIVE-EXPERIENCE-DESIGN.md), [adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) and [evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md).
 
 ## Origin and Design Philosophy
 
@@ -41,9 +43,9 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 
 C# 14, .NET 10, Avalonia UI, AvaloniaEdit/TextMate (local C# grammar), and System.Text.Json. Core has no desktop or AI dependency. Optional Python tooling is used only for independent schema conformance tests.
 
-## Install on Windows
+## Install the stable version on Windows
 
-Run the per-user installer from the repository root with PowerShell 7 on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime.
+Run the per-user installer from the stable `main` checkout with PowerShell 7 on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime. For this experimental branch, use the separate publication command in Build and verify and launch that executable by its full path to keep the stable CLI installation available.
 
 ```powershell
 .\scripts\Install-Intuvis.ps1
@@ -87,13 +89,13 @@ dotnet run --project src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release --no-
 To produce a local framework-dependent Windows x64 application:
 
 ```powershell
-dotnet publish src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release -r win-x64 --self-contained false -o ./artifacts/win-x64
+dotnet publish src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release -r win-x64 --self-contained false -o ./artifacts/cognitive-learning-experience/win-x64
 ```
 
 From the repository root in Windows CMD:
 
 ```cmd
-artifacts\win-x64\Intuvis.exe play "%CD%\samples\enumerators.json"
+artifacts\cognitive-learning-experience\win-x64\Intuvis.exe play "%CD%\samples\enumerators.json"
 ```
 
 Independent JSON Schema checks use Python. Follow the setup and run instructions for the [schema parity suite](tests/schema-parity/README.md).

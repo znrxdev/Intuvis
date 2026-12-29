@@ -37,7 +37,7 @@ The muted token is lighter than the initial palette to improve gutter and metada
 
 ## Type and spacing
 
-Inter is bundled for the interface and diagram labels. JetBrains Mono is bundled for source and annotation identifiers. Both font license files ship with the app.
+Inter is bundled for the interface and is the default lesson font. JetBrains Mono is bundled for source and annotation identifiers. The experimental reading profile can use Atkinson Hyperlegible, IBM Plex Sans or Source Sans 3 for lesson content. All font licenses ship with the app. The table describes the default Comfortable density. See the [reading profiles](COGNITIVE-EXPERIENCE-DESIGN.md#reading-preferences-and-adaptive-layout).
 
 | Content | Size in DIPs |
 | --- | --- |
@@ -50,7 +50,7 @@ Inter is bundled for the interface and diagram labels. JetBrains Mono is bundled
 | Buttons | 14 |
 | Captions and metadata | 13 and 12 |
 
-Spacing uses 4, 8, 12, 20 and 28 DIPs. The reading page uses 28 DIP side insets. The top bar is 48 DIPs tall, typical buttons are at least 36 DIPs tall, and surfaces use 8 or 10 DIP corners. Captions and prose wrap with the reading column.
+The theme spacing scale uses 4, 8, 12, 20 and 28 DIPs. Content insets and spacing follow the reading profile. The top bar is 48 DIPs tall, typical buttons are at least 36 DIPs tall, and surfaces use 8 or 10 DIP corners. Captions and prose wrap with the reading column.
 
 ## Shell and controls
 
@@ -60,25 +60,25 @@ The welcome view centers the Intuvis mark, tagline and import actions. During a 
 
 The footer's bar tracks slide position. The step timeline connects numbered targets with short rules, uses a violet outline for the current step and tints the steps before it. Longer timelines scroll horizontally and keep the selected step in view. Single-step slides retain the count without showing a redundant target. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
 
-The settings flyout hosts the animation toggle and its persistence feedback. Immersive mode hides the explorer while keeping the exit control, lesson context and navigation footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
+The settings flyout hosts the animation toggle, reading font and density with a live preview, Guided Focus and preference save feedback. Refocus opens from the context bar or Ctrl+R and presents the authored slide context and emphasized targets. Immersive mode frees the explorer width and expands the media budget while keeping the exit control, lesson context and footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
 
 ## Code and diagrams
 
-The read-only AvaloniaEdit pane uses a language heading, line numbers and local C# TextMate tokens. Learners can select source to copy, or use **Copy** for the full example. Emphasis fills the authored line and adds a rail in the gutter. Annotation dots follow the first visual row of their source line through wrapping and scrolling. Each line note shows its line or range, category, optional identifier and explanation. A note intersecting the active range receives an accent surface. Compiler and runtime notes keep distinct semantic labels and tints. Narrow panes wrap source visually while copying retains the original text. The editor fits measured visual lines up to a 420 DIP scroll budget.
+The read-only AvaloniaEdit pane uses a language heading, line numbers and local C# TextMate tokens. Learners can select source to copy, or use **Copy** for the full example. Emphasis fills the authored line and adds a rail in the gutter. Annotation dots follow the first visual row of their source line through wrapping and scrolling. Each line note shows its line or range, category, optional identifier and explanation. A note intersecting the active range receives an accent surface. Compiler and runtime notes keep distinct semantic labels and tints. Narrow panes wrap source visually while copying retains the original text. The editor fits measured visual lines up to a viewport-dependent scroll budget, and sufficiently wide panels place their notes beside the source.
 
-Diagrams retain their authored coordinate systems. A titled panel groups rounded nodes, directional arrowheads, labeled connectors and a dotted viewport. The renderer prefers straight runs and rounded right-angle turns where the node faces have clearance. The authored bounds give each edge a preferred axis. Its ports, channel and arrowhead use the interpolated geometry. Connections touching an emphasized node receive a restrained violet tint. The panel footer discloses a selectable summary of highlighted nodes, visible labels and directed connections. The surface ends at the authored viewport width plus its frame when the diagram fits.
+Diagrams retain their authored coordinate systems. A titled panel groups rounded nodes, directional arrowheads, labeled connectors and a dotted viewport. The renderer prefers straight runs and rounded right-angle turns where the node faces have clearance. The authored bounds give each edge a preferred axis. Its ports, channel and arrowhead use the interpolated geometry. Connections touching an emphasized node receive a restrained violet tint. The panel footer discloses a selectable summary of highlighted nodes, visible labels and directed connections.
 
-Node labels use Inter, up to 20 logical units. Short labels fit the available line at a common size for both emphasis weights. Longer labels wrap or trim within their authored node, with the full labels available in the description.
+Node labels use the selected lesson font. Short labels fit the available line at a common size for both emphasis weights. Longer labels wrap or trim within their authored node, with the full labels available in the description.
 
 An author can place state beside a diagram using a nested stack and the existing body and heading roles. In the enumerator lesson, each complete step selects its own multiline state text and positions a marker above the corresponding stop. The diagram's edge from the enumerator to that marker is authored once. Position, the outcome of `MoveNext()` and `Current` are explanatory text supplied by the lesson.
 
 ## Responsive layout
 
-The reading area scrolls independently of the application bar, context, explorer and footer. Prose-only slides use a column up to 820 DIPs. Single-column slides with media use up to 960 DIPs. Slides with a split can use up to 1,440 DIPs. Each split uses its authored ratio when the regions fit. A region can borrow space to reach its readable minimum while maintaining the intended wider side, or the split stacks in authored order when space is insufficient.
+The reading area scrolls independently of the application bar, context, explorer and footer. Its width and spacing follow the presentation density and the [adaptive layout policy](ADAPTIVE-LAYOUTS.md). Each split uses its authored ratio when the regions fit. A region can borrow space to reach its readable minimum while maintaining the intended wider side, or the split stacks in authored order when space is insufficient.
 
 Below 1,040 DIPs the explorer opens over the lesson. Escape or a click outside dismisses it. Below 720 DIPs the footer places the timeline on its own row and keeps the primary action within reach. The minimum window remains 540 × 460 DIPs.
 
-Diagram viewports scale uniformly down to 72% and stop at the authored size on large windows. A narrower slot can scroll horizontally to preserve readable labels and reach all nodes. The main reading area remains vertically scrollable at the minimum 540 × 460 DIP window size.
+Diagram viewports scale uniformly within the available width and height, with a 72% floor. A narrower slot can scroll horizontally to preserve readable labels and reach all nodes. The main reading area remains vertically scrollable at the minimum 540 × 460 DIP window size.
 
 ## Motion
 

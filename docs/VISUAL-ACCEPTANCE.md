@@ -1,5 +1,40 @@
 # Obsidian Violet visual acceptance
 
+## Cognitive Learning Experience
+
+The comparison build is stable v0.1.0 at `c33d4571ee2acaa09af5c5f3bf35758c642fb7f3`. The baseline passed the Release build, 152 Core tests, 49 independent schema assertions and 32 desktop checks. Both versions were reviewed on an inactive private Win32 desktop using actual Windows application windows, Avalonia's Windows software renderer and `PrintWindow`. The popup comparisons include the native popup surface at its window coordinates. Windows display settings were left in place.
+
+### Before and after
+
+These captures show the same step of the same v1 document at a 1440 × 840 DIP client size, with default settings. Both render `Current: 20` and the corresponding authored emphasis. The experimental version keeps the established workspace and adds the Refocus entry point. Adaptation becomes more pronounced when larger media regions or custom reading preferences are available. [Stable trace](visual-acceptance/cognitive-learning/01-stable-trace-1440.png) · [Experimental trace](visual-acceptance/cognitive-learning/02-experimental-trace-1440.png)
+
+| Native scenario | Reviewed outcome |
+| --- | --- |
+| [Prose at 1280 × 720](visual-acceptance/cognitive-learning/03-reading-1280.png) | The introduction uses a centered reading measure with separate title, heading, body and caption. |
+| [Mixed at 1280 × 720](visual-acceptance/cognitive-learning/04-mixed-1280.png) and [1920 × 1080](visual-acceptance/cognitive-learning/05-mixed-1920.png) | Code and diagram fit beside each other. The wider diagram shows every stop, and the active line, note and diagram state remain visible together. |
+| [Maximized annotated code](visual-acceptance/cognitive-learning/06-code-lateral-maximized.png) | Short source starts at the top of its panel. Its notes sit beside it, and the separate paragraph keeps the authored placement. |
+| [Refocus](visual-acceptance/cognitive-learning/07-refocus.png) | The panel shows the authored slide context, the selected step and the emphasized targets. Replay is available after an adjacent step and leaves the selection in place. |
+| [Guided Focus](visual-acceptance/cognitive-learning/08-guided-focus.png) and [immersive mode](visual-acceptance/cognitive-learning/09-immersive.png) | Guided Focus reinforces the present code and diagram targets. Immersive mode increases usable media area and retains the context bar, timeline and selection. The immersive capture uses the separate Immersive density with Source Sans 3. |
+| [Minimum after scrolling](visual-acceptance/cognitive-learning/10-minimum-scrolled.png) and [minimum Settings](visual-acceptance/cognitive-learning/11-minimum-settings.png) | The requested 540 × 460 DIP minimum produced a 540 × 467 DIP client in this environment. The footer remains reachable, vertical scroll reaches the state summary, and the diagram has its own horizontal scroll. Settings and the larger Immersive preview fit. |
+| [Maximized water cycle](visual-acceptance/cognitive-learning/12-water-maximized.png) | The same renderer emphasizes the authored diagram state and places the explanation below it. |
+
+### Corrections and verification
+
+| Observed in review | Correction and recheck |
+| --- | --- |
+| The first wide-window captures lost part of the right and lower window edges. | Moved the test window within the private desktop before recapture. The 1920 × 1080 client capture shows both edges and the footer. Maximized captures provide a separate check. |
+| The first Settings flyout extended below the minimum window. | Reduced redundant hint copy and spacing and aligned the selector text. The native dropdown and persistence checks passed for all four fonts, three densities and Guided Focus. |
+| The Comfortable prose column read too wide and source sat low beside taller notes. | Reduced the Comfortable prose measure to 700 DIPs and aligned the source at the top. Recaptures show the revised paragraph wrap and the source aligned with its notes. |
+
+| Check | Result |
+| --- | --- |
+| Release build and automated checks | Zero warnings and errors. 152 Core tests, 49 independent schema assertions and 59 desktop acceptance checks passed. |
+| Windows navigation and motion | Exercised resizing, maximize, immersive mode, routed arrow-key navigation, rapid reversal and exact selection with animations off on the native window. Headless input checks also cover Escape, Ctrl+R and timeline navigation. |
+| Real v1 lessons | Both official samples and all three available personal lessons opened. Every personal lesson slide and step was selected on Windows and the original file hashes matched. Reviewed representative prose, short and long source, annotated code, comparisons, state machines, compiler and runtime examples, and diagram-focused slides. Personal captures stayed in the local verification folder. |
+| Experimental Windows x64 | The framework-dependent build is published to `Intuvis-output/cognitive-learning-experience/win-x64`. Smoke checks use the published apphost, a private desktop and the existing `play` command. |
+
+These checks establish presentation and state behavior for the tested lessons and Windows configuration. Physical 280 Hz frame pacing, live cross-monitor DPI, assistive technology narration and effects on comprehension or retention remain unmeasured. The [personal evaluation protocol](PERSONAL-EVALUATION-PROTOCOL.md) provides a way to compare the two experiences.
+
 ## Interactive state visualization
 
 The refinement started at `9b2482c167bddff330d6433e56c874022445f73f`. The baseline Release build, 151 Core tests, 49 independent schema assertions and 28 desktop checks passed. The workspace, welcome, navigation, settings and immersive mode are retained.
