@@ -10,6 +10,7 @@ using Intuvis.Core;
 using Intuvis.Desktop.Import;
 using Intuvis.Desktop.Motion;
 using Intuvis.Desktop.Rendering;
+using Intuvis.Desktop.Visual;
 
 namespace Intuvis.Desktop.Views;
 
@@ -110,7 +111,8 @@ internal sealed partial class PlayerWindow : Window
                 return;
             }
             var candidate = new PresentationSession(result.Document!);
-            ApplyView(new PresentationView(candidate.Current), candidate);
+            ApplyView(CreatePresentationView(candidate.Current), candidate);
+            _lastTransitionFrom = null;
             _reading.Focus();
         }
         catch (OperationCanceledException) { }
@@ -163,9 +165,11 @@ internal sealed partial class PlayerWindow : Window
         }
 
         // Commit only after successful view construction and attachment.
+        _refocusFlyout?.Hide();
         _view = view;
         _session = candidate;
         UpdateSessionControls(candidate);
+        view.UpdateViewport(_reading.Bounds.Height, _immersive);
         try { view.Start(); }
         catch (Exception ex) { view.StopAndSettle(); System.Diagnostics.Trace.WriteLine($"Animation skipped: {ex.GetType().Name}"); }
         try { prior?.Dispose(); }
@@ -199,8 +203,9 @@ internal sealed partial class PlayerWindow : Window
         _view?.StopAndSettle();
         try
         {
-            ApplyView(new PresentationView(session.Current, previous, animate && _preferences.Enabled), session,
+            ApplyView(CreatePresentationView(session.Current, previous, animate && _preferences.Enabled), session,
                 preserveReadingOffset: preserveWithinSlide && previous.SlideIndex == session.SlideIndex);
+            _lastTransitionFrom = animate ? previous : null;
         }
         catch (Exception)
         {
@@ -216,6 +221,8 @@ internal sealed partial class PlayerWindow : Window
         CancelImport();
         _busy.IsVisible = false;
         _session = null;
+        _refocusFlyout?.Hide();
+        _lastTransitionFrom = null;
         _view?.Dispose();
         _view = null;
         _lesson.Content = null;
@@ -241,6 +248,8 @@ internal sealed partial class PlayerWindow : Window
         _closePresentation.IsVisible = !enabled;
         _explorerOverlay = false;
         UpdateExplorerVisibility();
+        UpdateLearningPage();
+        _view?.UpdateViewport(_reading.Bounds.Height, _immersive);
         (enabled ? _immersiveExit : _immersiveEntry).Focus();
     }
 
@@ -267,6 +276,12 @@ internal sealed partial class PlayerWindow : Window
             await OpenAsync();
             return;
         }
+        if (e.Key == Key.R && e.KeyModifiers == KeyModifiers.Control && _session is not null)
+        {
+            e.Handled = true;
+            _refocusFlyout?.ShowAt(_refocus);
+            return;
+        }
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Left or Key.Right)) return;
         if (e.Source is Avalonia.Visual source && (source is TextEditor or TextBox or SelectableTextBlock ||
             source.GetVisualAncestors().Any(v => v is TextEditor or TextBox or SelectableTextBlock ||
@@ -275,5 +290,21 @@ internal sealed partial class PlayerWindow : Window
         if (ReferenceEquals(e.Source, _steps) || ReferenceEquals(e.Source, _slides)) return;
         e.Handled = true;
         Move(e.Key == Key.Left ? -1 : 1);
+    }
+
+    private PresentationView CreatePresentationView(ResolvedState state, ResolvedState? previous = null, bool animate = false) =>
+        new(state, previous, animate, _preferences.Reading, _preferences.GuidedFocus);
+
+    private void OnReadingPreferencesChanged()
+    {
+        if (_session is not { } session) return;
+        try
+        {
+            ApplyView(CreatePresentationView(session.Current), session, preserveReadingOffset: true);
+        }
+        catch (Exception)
+        {
+            ShowError("Could not apply the reading preferences.");
+        }
     }
 }

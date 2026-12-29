@@ -42,7 +42,7 @@ internal sealed partial class PlayerWindow
     {
         var context = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("36,*,36"),
+            ColumnDefinitions = new ColumnDefinitions("36,*,Auto,36"),
             ColumnSpacing = PlayerTheme.SpacingSm,
             MinHeight = PlayerTheme.ControlMinHeight,
             Margin = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingXs, PlayerTheme.SpacingMd, PlayerTheme.SpacingXs)
@@ -55,7 +55,10 @@ internal sealed partial class PlayerWindow
         context.Children.Add(_explorerToggle);
         Grid.SetColumn(_deckTitle, 1);
         context.Children.Add(_deckTitle);
-        Grid.SetColumn(_closePresentation, 2);
+        ConfigureRefocus();
+        Grid.SetColumn(_refocus, 2);
+        context.Children.Add(_refocus);
+        Grid.SetColumn(_closePresentation, 3);
         context.Children.Add(_closePresentation);
         _workspace.Children.Add(new Border
         {

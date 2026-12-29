@@ -22,13 +22,25 @@ internal sealed class CodeView : Border, IDisposable
     private readonly LineMarker _marker;
     private readonly MarkerMargin _gutter;
     private readonly IDisposable? _grammar;
+    private readonly ReadingProfile _reading;
+    private readonly Grid _body = new() { RowDefinitions = new RowDefinitions("Auto,Auto") };
+    private readonly Border? _notes;
+    private readonly List<AnnotationCue> _annotationCues = [];
+    private readonly SolidColorBrush? _focusOutline;
+    private readonly bool _wasEmphasized;
+    private readonly bool _isEmphasized;
+    private readonly int? _initialFocusLine;
+    private bool _lateralAnnotations;
+    private double _heightBudget = 420;
 
-    public CodeView(CodeElement element, IEnumerable<CodeEmphasis> emphasis, IEnumerable<CodeEmphasis>? previous = null)
+    public CodeView(CodeElement element, IEnumerable<CodeEmphasis> emphasis, IEnumerable<CodeEmphasis>? previous = null,
+        ReadingProfile? reading = null, bool guidedFocus = false)
     {
+        _reading = reading ?? ReadingProfile.Default;
         _editor = new TextEditor
         {
             FontFamily = PlayerTheme.CodeFont,
-            FontSize = PlayerTheme.CodeSize,
+            FontSize = _reading.CodeSize,
             IsReadOnly = true,
             ShowLineNumbers = true,
             LineNumbersForeground = PlayerTheme.TextMuted,
@@ -36,11 +48,12 @@ internal sealed class CodeView : Border, IDisposable
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Text = element.Source,
+            VerticalAlignment = VerticalAlignment.Top,
             Background = PlayerTheme.CodeSurface,
             Foreground = PlayerTheme.Text,
             Padding = new Thickness(0, 8, 12, 8)
         };
-        _editor.Options.LineHeightFactor = 1.24;
+        _editor.Options.LineHeightFactor = _reading.CodeLineHeightFactor;
         _editor.Options.HighlightCurrentLine = false; // The authored emphasis is the only active line.
         _editor.Options.AllowScrollBelowDocument = false;
         _editor.Options.EnableHyperlinks = false;
@@ -48,11 +61,14 @@ internal sealed class CodeView : Border, IDisposable
         _editor.TextArea.SelectionBrush = PlayerTheme.AccentSurface;
         _editor.TextArea.SelectionForeground = PlayerTheme.Text;
         _editor.TextArea.CaretBrush = PlayerTheme.Accent;
-        _editor.Height = Math.Clamp(_editor.LineCount * 26 + 18, 100, 420);
+        _editor.Height = Math.Clamp(_editor.LineCount * _reading.CodeSize * 1.7 + 18, 100, _heightBudget);
         _editor.TextArea.TextView.VisualLinesChanged += FitEditorHeight;
 
         var activeLines = emphasis.Select(item => item.Lines).ToArray();
-        _marker = new LineMarker(activeLines, previous?.Select(item => item.Lines), element.Annotations);
+        var priorLines = previous?.Select(item => item.Lines).ToArray() ?? activeLines;
+        _isEmphasized = activeLines.Length > 0;
+        _wasEmphasized = priorLines.Length > 0;
+        _marker = new LineMarker(activeLines, priorLines, element.Annotations, guidedFocus);
         _gutter = new MarkerMargin(_marker) { Width = 12, ClipToBounds = true, IsHitTestVisible = false };
         _editor.TextArea.LeftMargins.Add(_gutter);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
@@ -68,34 +84,52 @@ internal sealed class CodeView : Border, IDisposable
 
         var stack = new StackPanel();
         stack.Children.Add(CreateHeader(element));
-        stack.Children.Add(_editor);
+        _body.Children.Add(_editor);
         if (!element.Annotations.IsEmpty)
         {
             var annotations = new StackPanel { Spacing = PlayerTheme.SpacingSm };
             annotations.Children.Add(new TextBlock
             {
                 Text = "Line notes", Foreground = PlayerTheme.TextPrimary,
-                FontSize = PlayerTheme.CaptionSize, FontWeight = FontWeight.SemiBold
+                FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize, FontWeight = FontWeight.SemiBold
             });
             foreach (var annotation in element.Annotations)
-                annotations.Children.Add(CreateAnnotation(annotation, activeLines.Any(range =>
-                    range.Start <= annotation.Lines.End && annotation.Lines.Start <= range.End)));
-            stack.Children.Add(new Border
+                annotations.Children.Add(CreateAnnotation(annotation,
+                    Intersects(annotation, activeLines), Intersects(annotation, priorLines)));
+            _notes = new Border
             {
                 Background = PlayerTheme.Surface,
                 BorderBrush = PlayerTheme.BorderSubtle,
                 BorderThickness = new Thickness(0, 1, 0, 0),
                 Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingMd),
-                Child = annotations
-            });
+                Child = annotations,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+            Grid.SetRow(_notes, 1);
+            _body.Children.Add(_notes);
         }
+        stack.Children.Add(_body);
         Child = stack;
         ClipToBounds = true;
         CornerRadius = new CornerRadius(PlayerTheme.CornerRadius);
         BorderThickness = new Thickness(1);
         BorderBrush = PlayerTheme.BorderSubtle;
         Background = PlayerTheme.CodeSurface;
+        if (guidedFocus)
+        {
+            _focusOutline = new SolidColorBrush(FocusCue.PanelColor(_isEmphasized));
+            BorderBrush = _focusOutline;
+            if (_isEmphasized)
+            {
+                AutomationProperties.SetHelpText(this, "Contains source lines highlighted in this step.");
+                _initialFocusLine = activeLines.Min(range => range.Start);
+                LayoutUpdated += RevealInitialFocus;
+            }
+        }
     }
+
+    private static bool Intersects(Annotation annotation, IEnumerable<LineRange> lines) =>
+        lines.Any(range => range.Start <= annotation.Lines.End && annotation.Lines.Start <= range.End);
 
     private Control CreateHeader(CodeElement element)
     {
@@ -104,13 +138,14 @@ internal sealed class CodeView : Border, IDisposable
         {
             Text = element.Language == CodeLanguage.CSharp ? "C# example" : "Text example",
             Foreground = PlayerTheme.TextPrimary, FontWeight = FontWeight.SemiBold,
-            FontSize = PlayerTheme.CaptionSize, VerticalAlignment = VerticalAlignment.Center,
+            FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         });
         var state = new TextBlock
         {
             Text = "Read-only", Foreground = PlayerTheme.TextMuted,
-            FontSize = PlayerTheme.MetadataSize, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 152
+            FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize - 1,
+            VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 152
         };
         ToolTip.SetTip(state, "An authored educational example; Intuvis does not execute it.");
         Grid.SetColumn(state, 1);
@@ -118,7 +153,7 @@ internal sealed class CodeView : Border, IDisposable
         var copy = new Button
         {
             Content = "Copy", Classes = { "quiet" },
-            FontSize = PlayerTheme.CaptionSize, MinHeight = 28, MinWidth = 60,
+            FontSize = _reading.CaptionSize, MinHeight = 28, MinWidth = 60,
             Padding = new Thickness(PlayerTheme.SpacingSm, PlayerTheme.SpacingXs)
         };
         AutomationProperties.SetName(copy, "Copy code");
@@ -157,7 +192,7 @@ internal sealed class CodeView : Border, IDisposable
         _ => PlayerTheme.Information
     };
 
-    private static Control CreateAnnotation(Annotation annotation, bool emphasized)
+    private Control CreateAnnotation(Annotation annotation, bool emphasized, bool previouslyEmphasized)
     {
         var category = annotation.Category switch
         {
@@ -177,30 +212,38 @@ internal sealed class CodeView : Border, IDisposable
             _ => emphasized ? PlayerTheme.AccentSurface : PlayerTheme.NoteSurface
         };
         var detail = new StackPanel { Spacing = PlayerTheme.SpacingXs };
+        var accentBrush = new SolidColorBrush(FocusCue.ColorOf(accent));
+        var surfaceBrush = new SolidColorBrush(FocusCue.ColorOf(surface));
         detail.Children.Add(new TextBlock
         {
-            Text = caption, Foreground = accent, FontSize = PlayerTheme.MetadataSize,
+            Text = caption, Foreground = accentBrush, FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize - 1,
             FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap
         });
         if (annotation.Identifier is not null)
             detail.Children.Add(new SelectableTextBlock
             {
                 Text = annotation.Identifier, FontFamily = PlayerTheme.CodeFont,
-                FontSize = PlayerTheme.ControlSize, Foreground = PlayerTheme.Text,
+                FontSize = _reading.CodeSize, Foreground = PlayerTheme.Text,
                 TextWrapping = TextWrapping.Wrap
             });
         detail.Children.Add(new SelectableTextBlock
         {
-            Text = annotation.Message, FontSize = PlayerTheme.ControlSize,
+            Text = annotation.Message, FontFamily = _reading.FontFamily,
+            FontSize = _reading.AnnotationSize, LineHeight = _reading.AnnotationLineHeight,
             Foreground = PlayerTheme.Text, TextWrapping = TextWrapping.Wrap
         });
-        return new Border
+        var card = new Border
         {
-            Background = surface, BorderBrush = accent, BorderThickness = new Thickness(2, 0, 0, 0),
+            Background = surfaceBrush, BorderBrush = accentBrush, BorderThickness = new Thickness(2, 0, 0, 0),
             CornerRadius = new CornerRadius(PlayerTheme.ControlCornerRadius),
             Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingSm),
             Child = detail
         };
+        if (annotation.Category == AnnotationCategory.Note && emphasized != previouslyEmphasized)
+            _annotationCues.Add(new AnnotationCue(accentBrush, surfaceBrush, previouslyEmphasized));
+        if (emphasized)
+            AutomationProperties.SetHelpText(card, "Relates to highlighted source lines.");
+        return card;
     }
 
     public bool HasEmphasisChange => _marker.HasChange;
@@ -209,22 +252,69 @@ internal sealed class CodeView : Border, IDisposable
     {
         // Narrow panels wrap source visually while preserving the original lines
         // for selection, copying and annotation ranges.
-        _editor.WordWrap = availableSize.Width < WrapBelowWidth;
+        var width = availableSize.Width;
+        if (_notes is not null)
+        {
+            double threshold = 900 + 22 * (_reading.CodeSize - 15) + 15 * (_reading.AnnotationSize - 14);
+            bool lateral = double.IsFinite(width) && width >= threshold;
+            if (lateral != _lateralAnnotations)
+            {
+                _lateralAnnotations = lateral;
+                _body.RowDefinitions = new RowDefinitions(lateral ? "Auto" : "Auto,Auto");
+                _body.ColumnDefinitions = new ColumnDefinitions(lateral ? "*,Auto" : "*");
+                Grid.SetRow(_notes, lateral ? 0 : 1);
+                Grid.SetColumn(_notes, lateral ? 1 : 0);
+                _notes.BorderThickness = lateral ? new Thickness(1, 0, 0, 0) : new Thickness(0, 1, 0, 0);
+            }
+            if (lateral)
+            {
+                double noteWidth = Math.Clamp(width * 0.32, 280, 460);
+                if (_notes.Width != noteWidth) _notes.Width = noteWidth;
+                width -= noteWidth;
+            }
+            else if (!double.IsNaN(_notes.Width)) _notes.Width = double.NaN;
+        }
+        _editor.WordWrap = width < WrapBelowWidth * _reading.CodeSize / 15;
         return base.MeasureOverride(availableSize);
+    }
+
+    public void UpdateViewport(double height, bool immersive)
+    {
+        var portion = _reading.Density switch
+        {
+            PresentationDensity.Compact => 0.55,
+            PresentationDensity.Immersive => 0.72,
+            _ => 0.65
+        };
+        double budget = Math.Clamp(height * (portion + (immersive ? 0.10 : 0)), 180, 920);
+        if (_heightBudget == budget) return;
+        _heightBudget = budget;
+        FitEditorHeight(null, EventArgs.Empty);
     }
 
     private void FitEditorHeight(object? sender, EventArgs e)
     {
         // TextView knows the height of wrapped visual lines. Use that measure
         // within the editor's scroll budget, including its own padding.
-        var height = Math.Clamp(Math.Ceiling(_editor.TextArea.TextView.DocumentHeight) + _editor.Padding.Top +
-            _editor.Padding.Bottom + 6, 100, 420);
+        double documentHeight = _editor.TextArea.TextView.DocumentHeight;
+        if (documentHeight <= 0) documentHeight = _editor.LineCount * _reading.CodeSize * 1.7;
+        var height = Math.Clamp(Math.Ceiling(documentHeight) + _editor.Padding.Top +
+            _editor.Padding.Bottom + 6, 100, _heightBudget);
         if (_editor.Height != height) _editor.Height = height;
     }
 
     public void SetProgress(double progress)
     {
         _marker.Progress = Math.Clamp(progress, 0, 1);
+        foreach (var cue in _annotationCues)
+        {
+            var amount = cue.Previous ? 1 - _marker.Progress : _marker.Progress;
+            cue.Accent.Color = FocusCue.Mix(PlayerTheme.Information, PlayerTheme.Accent, amount);
+            cue.Surface.Color = FocusCue.Mix(PlayerTheme.NoteSurface, PlayerTheme.AccentSurface, amount);
+        }
+        if (_focusOutline is not null)
+            _focusOutline.Color = FocusCue.Mix(FocusCue.PanelColor(_wasEmphasized),
+                FocusCue.PanelColor(_isEmphasized), _marker.Progress);
         _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
         _gutter.InvalidateVisual();
     }
@@ -232,24 +322,40 @@ internal sealed class CodeView : Border, IDisposable
     public void Dispose()
     {
         _editor.TextArea.TextView.VisualLinesChanged -= FitEditorHeight;
+        LayoutUpdated -= RevealInitialFocus;
         _editor.TextArea.TextView.BackgroundRenderers.Remove(_marker);
         _editor.TextArea.LeftMargins.Remove(_gutter);
         _grammar?.Dispose();
     }
+
+    private void RevealInitialFocus(object? sender, EventArgs e)
+    {
+        var view = _editor.TextArea.TextView;
+        if (!view.VisualLinesValid || view.Bounds.Height <= 0 || _initialFocusLine is not { } line) return;
+        // Only guide the initial authored focus. Subsequent manual scrolling
+        // stays entirely under the learner's control.
+        LayoutUpdated -= RevealInitialFocus;
+        if (!view.VisualLines.Any(visual => visual.FirstDocumentLine.LineNumber == line))
+            _editor.ScrollToLine(line);
+    }
+
+    private sealed record AnnotationCue(SolidColorBrush Accent, SolidColorBrush Surface, bool Previous);
 
     private sealed class LineMarker : IBackgroundRenderer
     {
         private readonly HashSet<int> _target;
         private readonly HashSet<int> _previous;
         private readonly Dictionary<int, AnnotationCategory> _annotations;
+        private readonly bool _guidedFocus;
         private readonly Color _accent = ((ISolidColorBrush)PlayerTheme.Accent).Color;
         public bool HasChange => !_target.SetEquals(_previous);
         public double Progress { get; set; } = 1;
         public KnownLayer Layer => KnownLayer.Background;
 
         public LineMarker(IEnumerable<LineRange> ranges, IEnumerable<LineRange>? previous,
-            IEnumerable<Annotation> annotations)
+            IEnumerable<Annotation> annotations, bool guidedFocus)
         {
+            _guidedFocus = guidedFocus;
             _target = Expand(ranges);
             _previous = previous is null ? _target : Expand(previous);
             _annotations = new Dictionary<int, AnnotationCategory>();
@@ -287,7 +393,8 @@ internal sealed class CodeView : Border, IDisposable
                 var amount = EmphasisAt(visual.FirstDocumentLine.LineNumber);
                 if (amount <= 0) continue;
                 var y = visual.VisualTop - view.ScrollOffset.Y;
-                drawing.DrawRectangle(AccentAt(0.15 * amount), null, new Rect(0, y, view.Bounds.Width, visual.Height));
+                drawing.DrawRectangle(AccentAt((_guidedFocus ? 0.24 : 0.15) * amount), null,
+                    new Rect(0, y, view.Bounds.Width, visual.Height));
             }
         }
     }

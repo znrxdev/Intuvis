@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Intuvis.Core;
+using Intuvis.Desktop.Rendering;
 using Intuvis.Desktop.Visual;
 
 namespace Intuvis.Desktop.Views;
@@ -14,8 +15,6 @@ namespace Intuvis.Desktop.Views;
 internal sealed partial class PlayerWindow
 {
     private const double WorkAreaWidth = 1440;
-    private const double SingleColumnWidth = 960;
-    private const double ReadingWidth = 820;
     private const double ChromeHeight = 48;
     private readonly Button _open = ActionButton("Open JSON", "quiet");
     private readonly Button _welcomeOpen = ActionButton("Open JSON", "primary");
@@ -84,6 +83,7 @@ internal sealed partial class PlayerWindow
         _welcome.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         _welcome.VerticalContentAlignment = VerticalAlignment.Stretch;
         _reading.Content = BuildLesson();
+        _reading.SizeChanged += (_, _) => _view?.UpdateViewport(_reading.Bounds.Height, _immersive);
         stage.Children.Add(_welcome);
         stage.Children.Add(BuildWorkspace());
         Grid.SetRow(stage, 2);
@@ -172,8 +172,7 @@ internal sealed partial class PlayerWindow
             OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize
         };
         AutomationProperties.SetName(toggle, "Presentation animations");
-        var hint = Label(PlayerTheme.CaptionSize, PlayerTheme.TextSecondary);
-        hint.Text = "Animate slide changes, highlights and diagram movement.";
+        ToolTip.SetTip(toggle, "Animate slide changes, highlights and diagram movement.");
         var result = Label(PlayerTheme.CaptionSize, PlayerTheme.Warning);
         result.IsVisible = false;
         toggle.Click += (_, _) =>
@@ -183,10 +182,10 @@ internal sealed partial class PlayerWindow
             result.IsVisible = !_preferences.TrySetEnabled(enabled, out var error);
             result.Text = error;
         };
-        var settings = new StackPanel { Width = 270, Spacing = PlayerTheme.SpacingSm };
+        var settings = new StackPanel { Width = 320, Spacing = PlayerTheme.SpacingSm };
         settings.Children.Add(title);
         settings.Children.Add(toggle);
-        settings.Children.Add(hint);
+        BuildReadingSettings(settings, result);
         settings.Children.Add(result);
         return new Flyout
         {
@@ -326,12 +325,7 @@ internal sealed partial class PlayerWindow
         var stepCount = current.Slide.Steps.Length;
         _deckTitle.Text = session.Document.Title;
         _slideTitle.Text = current.Slide.Title;
-        var proseOnly = current.Slide.Elements.All(element => element is TextElement);
-        _page.MaxWidth = proseOnly ? ReadingWidth :
-            ContainsSplit(current.Slide.Layout) ? WorkAreaWidth : SingleColumnWidth;
-        _page.HorizontalAlignment = HorizontalAlignment.Left;
-        _page.Margin = new Thickness(PlayerTheme.ContentPadding, PlayerTheme.SpacingLg,
-            PlayerTheme.ContentPadding, PlayerTheme.SpacingXl);
+        UpdateLearningPage();
         _slidePosition.Text = $"Slide {session.SlideIndex + 1} of {slideCount}";
         _stepPosition.Text = $"Step {session.StepIndex + 1} of {stepCount}";
         _progress.Value = (session.SlideIndex + 1d) / slideCount;
@@ -345,6 +339,16 @@ internal sealed partial class PlayerWindow
         NameButton(_next, nextLabel, session.CanMoveNext ? $"{nextLabel} (Right arrow)" : "Presentation complete");
     }
 
-    private static bool ContainsSplit(LayoutNode layout) =>
-        layout is SplitLayout || layout is StackLayout group && group.Children.Any(ContainsSplit);
+    private void UpdateLearningPage()
+    {
+        if (_session is not { } session) return;
+        var reading = _preferences.Reading;
+        var metrics = AdaptiveLearningLayout.ForSlide(session.Current.Slide, reading, _immersive);
+        _slideTitle.FontFamily = reading.FontFamily;
+        _slideTitle.FontSize = reading.TitleSize;
+        _page.MaxWidth = metrics.MaxWidth;
+        _page.HorizontalAlignment = metrics.Center ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        _page.Margin = new Thickness(metrics.Padding, metrics.Spacing, metrics.Padding, metrics.Padding);
+        _page.Spacing = metrics.Spacing;
+    }
 }

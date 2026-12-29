@@ -31,6 +31,7 @@ internal static class Program
         {
             UseHeadlessDrawing = false
         }).SetupWithoutStarting();
+        ReadingPreferenceChecks.Run(desktop);
         var preferences = desktop.GetType("Intuvis.Desktop.Motion.AnimationPreferences")!;
         var settingsPath = Path.Combine(Path.GetTempPath(), $"intuvis-check-{Guid.NewGuid():N}.json");
         object ReadPreferences() => preferences.GetMethod("Load", Static)!.Invoke(null, [settingsPath])!;
@@ -46,6 +47,7 @@ internal static class Program
             window.Close();
             File.Delete(settingsPath);
         }
+        AdaptiveLayoutChecks.Run(desktop);
     }
 
     private static void CheckPlayer(Window window, Func<object> readPreferences)
@@ -127,6 +129,40 @@ internal static class Program
         steps.SelectedIndex = 1;
         Pump();
 
+        // Refocus is local to the selected session and must not move its step.
+        steps.SelectedIndex = 2;
+        Pump();
+        var refocusSession = Session();
+        var contextPosition = Position();
+        var refocusButton = FindButton("Refocus");
+        var refocus = (Flyout)refocusButton.Flyout!;
+        refocus.ShowAt(refocusButton);
+        Pump();
+        var cues = ((Control)refocus.Content!).GetVisualDescendants().OfType<TextBlock>()
+            .Select(block => block.Text).ToArray();
+        Check(cues.Any(text => text?.Contains("Walk the collection") == true) &&
+            cues.Any(text => text?.Contains("Step 3 of 5") == true) &&
+            ReferenceEquals(refocusSession, Session()) && Position() == contextPosition,
+            "Refocus shows authored context and preserves navigation");
+        var replay = ((Control)refocus.Content!).GetVisualDescendants().OfType<Button>()
+            .Single(button => AutomationProperties.GetName(button) == "Replay last transition");
+        Check(replay.IsEnabled, "adjacent navigation makes transition replay available");
+        var replayPriorView = Field<object>(window, "_view");
+        Click(replay);
+        Pump();
+        Check(ReferenceEquals(refocusSession, Session()) && Position() == contextPosition &&
+            !ReferenceEquals(replayPriorView, Field<object>(window, "_view")),
+            "replaying the transition rebuilds the current view without changing the session");
+        steps.SelectedIndex = 0;
+        refocus.ShowAt(refocusButton);
+        Pump();
+        Check(!((Control)refocus.Content!).GetVisualDescendants().OfType<Button>()
+            .Single(button => AutomationProperties.GetName(button) == "Replay last transition").IsEnabled,
+            "non-adjacent selection has no transition to replay");
+        refocus.Hide();
+        steps.SelectedIndex = 1;
+        Pump();
+
         var session = Session();
         var lesson = Lesson();
         var position = Position();
@@ -147,16 +183,24 @@ internal static class Program
         var settingsButton = FindButton("Settings");
         var flyout = (Flyout)settingsButton.Flyout!;
         flyout.ShowAt(settingsButton);
-        var toggle = ((Panel)flyout.Content!).Children.OfType<ToggleSwitch>().Single();
+        var toggle = ((Control)flyout.Content!).GetVisualDescendants().OfType<ToggleSwitch>()
+            .Single(button => AutomationProperties.GetName(button) == "Presentation animations");
         toggle.IsChecked = false;
         Click(toggle);
         flyout.Hide();
         var saved = readPreferences();
         Check(saved.GetType().GetProperty("Enabled")!.GetValue(saved) is false &&
             ReferenceEquals(lesson, Lesson()) && Position() == position, "settings persists motion off and preserves the view");
+        refocus.ShowAt(refocusButton);
+        Pump();
+        Check(!((Control)refocus.Content!).GetVisualDescendants().OfType<Button>()
+            .Single(button => AutomationProperties.GetName(button) == "Replay last transition").IsEnabled,
+            "Refocus honors disabled animation");
+        refocus.Hide();
         Click(Next());
         var snapped = Field<Dictionary<string, Rect>>(Diagram(), "_rectangles")["cursor"];
         Check(snapped.X == Session().Current.GetNodeBounds("collection", "cursor").X, "motion off immediately renders the target");
+        ReadingPreferenceChecks.RunSettings(window, readPreferences);
 
         window.Width = 780;
         WaitFor(() => Field<bool?>(Split(), "_stacked") is true);

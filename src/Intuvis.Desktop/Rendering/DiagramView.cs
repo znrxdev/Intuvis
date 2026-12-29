@@ -22,6 +22,7 @@ internal sealed class DiagramView : Control, IDisposable
     private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 2.4);
     private static readonly Pen HaloPen = new(PlayerTheme.DiagramHalo, 9);
     private readonly DiagramElement _diagram;
+    private readonly ReadingProfile _reading;
     private readonly Dictionary<string, Rect> _rectangles;
     private readonly Dictionary<string, Rect> _targetRectangles;
     private readonly Dictionary<string, Rect> _previousRectangles;
@@ -34,9 +35,10 @@ internal sealed class DiagramView : Control, IDisposable
     private bool _disposed;
 
     public DiagramView(DiagramElement diagram, ResolvedState target,
-        ResolvedState? previous = null, bool animate = false)
+        ResolvedState? previous = null, bool animate = false, ReadingProfile? reading = null)
     {
         _diagram = diagram;
+        _reading = reading ?? ReadingProfile.Default;
         Width = diagram.Viewport.Width;
         Height = diagram.Viewport.Height;
         ClipToBounds = true;
@@ -195,13 +197,17 @@ internal sealed class DiagramView : Control, IDisposable
     {
         var bounds = node.Bounds;
         double padding = LabelPadding(bounds.Width, bounds.Height);
-        double fontSize = Math.Max(7, Math.Min(20, (bounds.Height - 2 * padding) * 0.55));
+        // Logical coordinates still bound glyphs. The viewport scales every
+        // label, node and connector together.
+        double fontSize = Math.Max(7, Math.Min(20 * _reading.BodySize / PlayerTheme.BodySize,
+            (bounds.Height - 2 * padding) * 0.55));
         double textWidth = Math.Max(1, bounds.Width - 2 * padding);
         var measured = Format(fontSize, FontWeight.SemiBold);
         // Fit common short labels on one line at both weights. Keep a readable
         // type size for longer labels and let the bounded text formatter wrap them.
         double fittedSize = measured.Width > textWidth
-            ? Math.Max(Math.Min(15, fontSize), fontSize * textWidth / (measured.Width + 1))
+            ? Math.Max(Math.Min(15 * _reading.BodySize / PlayerTheme.BodySize, fontSize),
+                fontSize * textWidth / (measured.Width + 1))
             : fontSize;
         var text = _emphasis.Contains(node.Id) && fittedSize == fontSize
             ? measured
@@ -214,7 +220,7 @@ internal sealed class DiagramView : Control, IDisposable
 
         FormattedText Format(double size, FontWeight weight) => new(node.Text,
             CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(PlayerTheme.ReadingFont, FontStyle.Normal, weight), size, PlayerTheme.Text);
+            new Typeface(_reading.FontFamily, FontStyle.Normal, weight), size, PlayerTheme.Text);
     }
 
     private static void DrawNodeSurface(DrawingContext context, Rect rect, IBrush fill, Pen border, double borderOpacity = 1)
@@ -295,7 +301,7 @@ internal sealed class DiagramView : Control, IDisposable
 
     private FormattedText CreateEdgeLabel(string label) =>
         new(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(PlayerTheme.ReadingFont), PlayerTheme.BodySize, PlayerTheme.TextSecondary)
+            new Typeface(_reading.FontFamily), _reading.BodySize, PlayerTheme.TextSecondary)
         {
             MaxTextWidth = Math.Min(160, Width - 8),
             MaxLineCount = 1,
