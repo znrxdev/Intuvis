@@ -4,7 +4,7 @@
 
 ## Overview
 
-Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.2** build. Presentation documents continue to use **`schemaVersion: 1`**.
+Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.3** build. Presentation documents continue to use **`schemaVersion: 1`**.
 
 The Cognitive Learning Experience experiment adds optional Guided Focus, Refocus (Ctrl+R), reading profiles, content-aware layouts, Ivory Violet and independent ambient and semantic motion. See the [theme and motion refinement](docs/IVORY-VIOLET-AND-MOTION.md). The experiment uses its own preferences under `%LOCALAPPDATA%\Intuvis.Cognitive`. Its learning outcomes remain a subject for personal evaluation. See the [research](docs/research/COGNITIVE-LEARNING-RESEARCH.md), [design](docs/COGNITIVE-EXPERIENCE-DESIGN.md), [adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) and [evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md).
 

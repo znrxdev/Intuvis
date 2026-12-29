@@ -1,5 +1,23 @@
 # Obsidian Violet visual acceptance
 
+## Compositor cadence and stronger ambience
+
+The `0.2.0-cognitive.3` pass starts at `22d0b62`. Workspace ambience previously used a 100 ms UI sampling interval and 19/23-second, low-amplitude fades. The limited color change between samples produced visible plateaus. Native Windows software-rendered sampling at a 1440 × 840 DIP client size compared the same settled enumerator trace, with each ambient layer isolated. The APNGs below interleave the captured sequences on the same time axis. Their sample intervals include window capture overhead and do not represent monitor refresh or presented frame pacing.
+
+| Native comparison | Previous build | Compositor build |
+| --- | --- | --- |
+| [Obsidian workspace light](visual-acceptance/motion-cadence/01-workspace.png) | 8 distinct rasters from 24 captures over ~3.3 s, with a maximum 4-level RGB channel change. | 24 distinct rasters from 24, maximum 27-level change. |
+| Ivory workspace light | 9 distinct rasters from 21, maximum 4-level change. | 19 distinct rasters from 21, maximum 11-level change. |
+| [Obsidian diagram crest](visual-acceptance/motion-cadence/02-diagram.png) | Maximum 22-level RGB channel change in the dot region. | Maximum 114-level change in the same region. |
+| Ivory diagram crest | Maximum 27-level change in the dot region. | Maximum 69-level change, confined to the same dot region. |
+| Ambient preferences off | Four identical rasters. | Four identical rasters. |
+
+The new workspace glow uses two fixed-position pools of light with different periods. The two paints are confined to their visible regions and the opacity is baked into immutable brushes. The shorter, stronger diagram crest preserves each dot's center and radius. Native minimizes suspended both effects and closing the presentation stopped the workspace layer. Rapid reversal settled at the last selected authored state. The semantic trace reached 98 percent around 406 ms in the new test, compared with 70 percent around 422 ms in the previous build.
+
+In single 2.4-second whole-process software-renderer samples with capture paused, diagram-only CPU time was 1,297 ms before and 1,656 ms after, while managed allocations decreased from about 400 kB to 139 kB. Workspace-only CPU time was 703 ms before and 1,359 ms after, with about 139 kB and 205 kB allocated respectively. An uncapped full-area prototype consumed about 3,031 ms of CPU time in the same workspace scenario. The final pass caps redraw cadence and bounds the wash rectangles. With ambience disabled the new sample recorded zero CPU time at the process timer's resolution. These samples include compositor and framework work, vary across runs, and do not establish the GPU cost or the physical display rate. [Architecture](IVORY-VIOLET-AND-MOTION.md#ambient-and-semantic-clocks)
+
+The Release build and 152 Core tests, 49 schema assertions and 70 desktop checks passed. Four desktop checks cover starting visible compositor layers, suspending and resuming on minimize/restore, and stopping the replaced grid on navigation. The experimental `win-x64-cognitive.3` output is separate from the stable CLI.
+
 ## Ivory Violet, motion and workspace ambience
 
 Comparison starts at `f552589`. The baseline Release build, 152 Core tests, 49 schema checks and 59 desktop checks passed. The baseline and revision were exercised on actual Win32 windows in an inactive private desktop. Capture used `PrintWindow` and Windows software-rendered Avalonia surfaces. Screenshots are the original native window rasters, with popup surfaces composited at their native window coordinates. The contact sheets use only crops or resizing of those captures.

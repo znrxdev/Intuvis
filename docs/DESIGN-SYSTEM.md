@@ -84,7 +84,7 @@ Diagram viewports scale uniformly within the available width and height, with a 
 
 ## Motion
 
-Incoming slide fade, reveal and emphasis have 360 ms, 440 ms and 440 ms time budgets. Diagram motion has a 620 ms budget. The optional nine-second ambient wave is rendered by a separate visible grid layer and controlled independently. When effects share a view, the longest applicable budget drives a single eased progress value. Nodes, connector endpoints and arrowheads derive from the same interpolated rectangles on each frame.
+Incoming slide fade, reveal and emphasis have 260 ms, 300 ms and 320 ms time budgets. Diagram motion has a 430 ms budget. The optional 5.6-second diagram wave and the broader workspace light are rendered by separate compositor layers and controlled independently. When semantic effects share a view, the longest applicable budget drives a single eased progress value. Nodes, connector endpoints and arrowheads derive from the same interpolated rectangles on each frame.
 
 The player requests native animation frames only while an effect runs. The selected document state takes effect immediately. Navigation, replacement, resize reflow and disabling motion cancel or settle the previous effect. A direct jump to a different slide or a non-adjacent step renders the chosen state immediately. Adjacent step selections can use the same transition as Continue and Previous. Sidebar collapse and timeline selection provide immediate feedback. Settings can turn presentation motion off and persists the choice outside the lesson.
 
