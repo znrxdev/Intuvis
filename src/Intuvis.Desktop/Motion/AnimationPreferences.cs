@@ -13,15 +13,21 @@ internal sealed class AnimationPreferences
     private const int MaxSettingsBytes = 4096;
     private readonly string? _path;
 
-    private AnimationPreferences(string? path, bool enabled, ReadingProfile? reading = null, bool guidedFocus = false)
+    private AnimationPreferences(string? path, bool enabled, ReadingProfile? reading = null, bool guidedFocus = false, bool? ambient = null, ThemePreference theme = ThemePreference.Dark, bool? workspaceAmbient = null)
     {
         _path = path;
         Enabled = enabled;
         Reading = reading ?? ReadingProfile.Default;
         GuidedFocus = guidedFocus;
+        AmbientEnabled = ambient ?? enabled;
+        WorkspaceAmbientEnabled = workspaceAmbient ?? AmbientEnabled;
+        Theme = theme;
     }
 
     public bool Enabled { get; private set; }
+    public bool AmbientEnabled { get; private set; }
+    public bool WorkspaceAmbientEnabled { get; private set; }
+    public ThemePreference Theme { get; private set; }
     public ReadingProfile Reading { get; private set; }
     public bool GuidedFocus { get; private set; }
 
@@ -68,7 +74,9 @@ internal sealed class AnimationPreferences
             bool guidedFocus = ReadBoolean(root, "guidedFocus", defaultValue: false);
             var font = ReadChoice(root, "readingFont", ReadingProfile.Default.Font);
             var density = ReadChoice(root, "density", ReadingProfile.Default.Density);
-            return new AnimationPreferences(fullPath, enabled, new ReadingProfile(font, density), guidedFocus);
+            bool ambient = ReadBoolean(root, "ambientEnabled", enabled);
+            return new AnimationPreferences(fullPath, enabled, new ReadingProfile(font, density), guidedFocus,
+                ambient, ReadChoice(root, "theme", ThemePreference.Dark), ReadBoolean(root, "workspaceAmbientEnabled", ambient));
         }
         catch (Exception ex) when (IsFileOrFormatError(ex))
         {
@@ -80,6 +88,25 @@ internal sealed class AnimationPreferences
     {
         // Apply immediately even if persistence fails (for example a read-only home).
         Enabled = enabled;
+        return TrySave(out error);
+    }
+
+    public bool TrySetAmbientEnabled(bool enabled, out string? error)
+    {
+        AmbientEnabled = enabled;
+        return TrySave(out error);
+    }
+
+    public bool TrySetTheme(ThemePreference theme, out string? error)
+    {
+        if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
+        Theme = theme;
+        return TrySave(out error);
+    }
+
+    public bool TrySetWorkspaceAmbientEnabled(bool enabled, out string? error)
+    {
+        WorkspaceAmbientEnabled = enabled;
         return TrySave(out error);
     }
 
@@ -120,6 +147,9 @@ internal sealed class AnimationPreferences
                 JsonSerializer.Serialize(output, new
                 {
                     animationsEnabled = Enabled,
+                    ambientEnabled = AmbientEnabled,
+                    workspaceAmbientEnabled = WorkspaceAmbientEnabled,
+                    theme = Theme.ToString(),
                     readingFont = Reading.Font.ToString(),
                     density = Reading.Density.ToString(),
                     guidedFocus = GuidedFocus

@@ -21,6 +21,7 @@ internal sealed class DiagramView : Control, IDisposable
     private static readonly Pen NodePen = new(PlayerTheme.TextMuted, 1.1);
     private static readonly Pen HighlightPen = new(PlayerTheme.Accent, 2.4);
     private static readonly Pen HaloPen = new(PlayerTheme.DiagramHalo, 9);
+    private static readonly Pen TransitionEdgePen = new(PlayerTheme.Accent, 3.4, lineCap: PenLineCap.Round);
     private readonly DiagramElement _diagram;
     private readonly ReadingProfile _reading;
     private readonly Dictionary<string, Rect> _rectangles;
@@ -85,6 +86,7 @@ internal sealed class DiagramView : Control, IDisposable
         AutomationProperties.SetName(this, AccessibilitySummary);
         AutomationProperties.SetHelpText(this,
             "Directed diagram. Highlighted nodes use a brighter outline and, where there is room, a dot.");
+        PlayerTheme.Changed += InvalidateVisual;
     }
 
     // The host may also expose this as selectable/readable text below the diagram.
@@ -119,9 +121,7 @@ internal sealed class DiagramView : Control, IDisposable
         if (_disposed) return;
 
         var viewport = new Rect(0, 0, Width, Height);
-        context.DrawRectangle(PlayerTheme.DiagramCanvas, null, viewport);
         using var clip = context.PushClip(viewport);
-        DrawGrid(context, viewport);
 
         // Connections behind the nodes. Labels are drawn last to remain legible.
         var edgeLabels = new List<(FormattedText Text, Point Anchor)>();
@@ -136,6 +136,14 @@ internal sealed class DiagramView : Control, IDisposable
                 using var opacity = context.PushOpacity(strength * 0.8);
                 DrawConnector(context, route, path, ActiveEdgePen);
             }
+            // A finite emphasis wash follows changes to the endpoints of an
+            // existing authored edge. No inferred traversal or direction is added.
+            if (_progress is > 0 and < 1 &&
+                (EndpointChanged(edge.From) || EndpointChanged(edge.To)))
+            {
+                using var opacity = context.PushOpacity(0.32 * Math.Sin(Math.PI * _progress));
+                DrawConnector(context, route, path, TransitionEdgePen);
+            }
             if (_edgeLabels.TryGetValue(edge.Id, out var label))
                 edgeLabels.Add((label, LongestSegmentMidpoint(route)));
         }
@@ -148,18 +156,11 @@ internal sealed class DiagramView : Control, IDisposable
             DrawEdgeLabel(context, text, anchor);
     }
 
-    private static void DrawGrid(DrawingContext context, Rect viewport)
-    {
-        // Keep the background quiet, and cap drawing cost for large logical viewports.
-        double spacing = Math.Max(22, Math.Sqrt(viewport.Width * viewport.Height / 520));
-        using var opacity = context.PushOpacity(0.68);
-        for (double y = spacing / 2; y < viewport.Height; y += spacing)
-            for (double x = spacing / 2; x < viewport.Width; x += spacing)
-                context.DrawEllipse(PlayerTheme.DiagramGrid, null, new Point(x, y), 0.95, 0.95);
-    }
-
     private double EmphasisStrength(string id) =>
         Lerp(_previousEmphasis.Contains(id) ? 1 : 0, _emphasis.Contains(id) ? 1 : 0);
+
+    private bool EndpointChanged(string id) => _previousRectangles[id] != _targetRectangles[id] ||
+        _previousEmphasis.Contains(id) != _emphasis.Contains(id);
 
     private void DrawHalo(DrawingContext context, string id)
     {
@@ -351,6 +352,7 @@ internal sealed class DiagramView : Control, IDisposable
 
     public void Dispose()
     {
+        PlayerTheme.Changed -= InvalidateVisual;
         _disposed = true;
     }
 }

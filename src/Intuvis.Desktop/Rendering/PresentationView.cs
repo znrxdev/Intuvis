@@ -16,6 +16,8 @@ internal sealed class PresentationView : IDisposable
     private readonly List<IDisposable> _resources = [];
     private readonly List<Action<double>> _effects = [];
     private readonly List<Action<double, bool>> _viewportUpdates = [];
+    private readonly List<DiagramGridView> _grids = [];
+    public IReadOnlyList<DiagramGridView> Grids => _grids;
     private readonly FrameTransition? _transition;
     private TimeSpan _duration;
     private readonly ResolvedState? _previous;
@@ -36,7 +38,7 @@ internal sealed class PresentationView : IDisposable
             Content = CreateLayout(state.Slide.Layout, state, elements)
                 ?? new StackPanel();
             if (animate && previous is not null && _previous is null)
-                AddEffect(p => Content.Opacity = 0.86 + 0.14 * p, PlayerTheme.SlideFadeDuration);
+                AddEffect(p => Content.Opacity = 0.58 + 0.42 * p, PlayerTheme.SlideFadeDuration);
             if (_effects.Count > 0)
                 _transition = new FrameTransition(Content, _duration, ApplyProgress);
         }
@@ -44,24 +46,32 @@ internal sealed class PresentationView : IDisposable
     }
 
     private Control? CreateLayout(LayoutNode node, ResolvedState state,
-        IReadOnlyDictionary<string, PresentationElement> elements, bool nested = false)
+        IReadOnlyDictionary<string, PresentationElement> elements, bool nested = false, double explanation = 0)
     {
         switch (node)
         {
             case ElementLayout leaf:
                 if (!state.IsVisible(leaf.ElementId)) return null;
-                var element = CreateElement(elements[leaf.ElementId], state);
+                var element = elements[leaf.ElementId] is DiagramElement diagram
+                    ? CreateDiagram(diagram, state, explanation) : CreateElement(elements[leaf.ElementId], state);
                 if (_previous is not null && !_previous.IsVisible(leaf.ElementId))
-                    AddEffect(p => element.Opacity = 0.80 + 0.20 * p, PlayerTheme.AppearanceDuration);
+                    AddEffect(p => element.Opacity = 0.38 + 0.62 * p, PlayerTheme.AppearanceDuration);
                 return element;
             case StackLayout group:
                 var stack = new StackPanel { Spacing = nested ? _reading.RelatedSpacing : _reading.GroupSpacing };
+                // Reserve room for authored prose in the same stack as a visual.
+                // A measured line estimate includes newlines and long paragraphs.
+                double textBudget = group.Children.OfType<ElementLayout>()
+                    .Where(leaf => state.IsVisible(leaf.ElementId))
+                    .Select(leaf => elements[leaf.ElementId]).OfType<TextElement>()
+                    .Sum(text => text.Text.Split('\n').Sum(line => Math.Max(1, Math.Ceiling(line.Length / 53d))) *
+                        _reading.BodyLineHeight + _reading.RelatedSpacing);
                 foreach (var child in group.Children)
-                    if (CreateLayout(child, state, elements, nested: true) is { } view) stack.Children.Add(view);
+                    if (CreateLayout(child, state, elements, nested: true, explanation + textBudget) is { } view) stack.Children.Add(view);
                 return stack.Children.Count == 0 ? null : stack;
             case SplitLayout split:
-                var left = CreateLayout(split.Left, state, elements, nested: true);
-                var right = CreateLayout(split.Right, state, elements, nested: true);
+                var left = CreateLayout(split.Left, state, elements, nested: true, explanation);
+                var right = CreateLayout(split.Right, state, elements, nested: true, explanation);
                 if (left is null) return right;
                 if (right is null) return left;
                 return new ResponsiveSplitGrid(left, right, split.Ratio, StopAndSettle,
@@ -94,7 +104,6 @@ internal sealed class PresentationView : IDisposable
     {
         TextElement text => CreateText(text),
         CodeElement code => CreateCode(code, state),
-        DiagramElement diagram => CreateDiagram(diagram, state),
         _ => throw new InvalidOperationException("Unsupported validated element.")
     };
 
@@ -126,7 +135,7 @@ internal sealed class PresentationView : IDisposable
         return view;
     }
 
-    private Control CreateDiagram(DiagramElement diagram, ResolvedState state)
+    private Control CreateDiagram(DiagramElement diagram, ResolvedState state, double explanation)
     {
         var prior = _previous is not null && _previous.IsVisible(diagram.Id) ? _previous : null;
         bool changed = prior is not null &&
@@ -137,7 +146,14 @@ internal sealed class PresentationView : IDisposable
         if (changed) AddEffect(view.SetProgress, PlayerTheme.DiagramMotionDuration);
         _resources.Add(view);
         var stack = new StackPanel();
-        var viewport = new DiagramViewport(view, diagram.Viewport.Width, diagram.Viewport.Height, _reading);
+        var grid = new DiagramGridView(diagram.Viewport.Width, diagram.Viewport.Height);
+        _grids.Add(grid);
+        _resources.Add(grid);
+        var layers = new Panel { Width = diagram.Viewport.Width, Height = diagram.Viewport.Height };
+        layers.Children.Add(grid);
+        layers.Children.Add(view);
+        var viewport = new DiagramViewport(layers, diagram.Viewport.Width, diagram.Viewport.Height, _reading);
+        viewport.ExplanationReserve = explanation;
         stack.Children.Add(new Border
         {
             Background = PlayerTheme.SurfaceElevated,
@@ -205,6 +221,9 @@ internal sealed class PresentationView : IDisposable
             bool wasEmphasized = prior?.Step.Emphasis.Any(item => item.ElementId == diagram.Id) ?? emphasized;
             var outline = new SolidColorBrush(FocusCue.PanelColor(emphasized));
             panel.BorderBrush = outline;
+            void RefreshOutline() => outline.Color = FocusCue.PanelColor(emphasized);
+            PlayerTheme.Changed += RefreshOutline;
+            _themeCleanup.Add(() => PlayerTheme.Changed -= RefreshOutline);
             if (wasEmphasized != emphasized)
                 AddEffect(p => outline.Color = FocusCue.Mix(FocusCue.PanelColor(wasEmphasized),
                     FocusCue.PanelColor(emphasized), p), PlayerTheme.EmphasisDuration);
@@ -212,6 +231,8 @@ internal sealed class PresentationView : IDisposable
         }
         return panel;
     }
+
+    private readonly List<Action> _themeCleanup = [];
 
     public void UpdateViewport(double height, bool immersive)
     {
@@ -250,6 +271,8 @@ internal sealed class PresentationView : IDisposable
     public void Dispose()
     {
         _transition?.Dispose();
+        foreach (var cleanup in _themeCleanup) cleanup();
+        _themeCleanup.Clear();
         foreach (var resource in _resources)
         {
             try { resource.Dispose(); }
@@ -257,6 +280,7 @@ internal sealed class PresentationView : IDisposable
         }
         _resources.Clear();
         _viewportUpdates.Clear();
+        _grids.Clear();
     }
 }
 
@@ -337,6 +361,7 @@ internal sealed class DiagramViewport : Grid
     private readonly ReadingProfile _reading;
     private double _maximumScale;
     private double _heightLimit = double.PositiveInfinity;
+    public double ExplanationReserve { get; set; }
     public double MaximumWidth => _logicalWidth * Math.Max(MinimumScale,
         Math.Min(_maximumScale, _heightLimit / _logicalHeight));
 
@@ -370,7 +395,8 @@ internal sealed class DiagramViewport : Grid
         if (immersive) scale += 0.15;
         // A wide diagram can grow to stay readable, but a tall diagram does
         // not consume the whole reading area simply because width is available.
-        var heightLimit = height * (immersive ? 0.72 : 0.63);
+        var available = Math.Max(0, height - 98 - Math.Min(ExplanationReserve, height * 0.42));
+        var heightLimit = Math.Min(height * (immersive ? 0.68 : 0.61), available);
         if (_maximumScale == scale && _heightLimit == heightLimit) return;
         _maximumScale = scale;
         _heightLimit = heightLimit;

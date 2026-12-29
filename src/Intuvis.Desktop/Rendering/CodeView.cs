@@ -21,7 +21,8 @@ internal sealed class CodeView : Border, IDisposable
     private readonly TextEditor _editor;
     private readonly LineMarker _marker;
     private readonly MarkerMargin _gutter;
-    private readonly IDisposable? _grammar;
+    private IDisposable? _grammar;
+    private readonly bool _hasGrammar;
     private readonly ReadingProfile _reading;
     private readonly Grid _body = new() { RowDefinitions = new RowDefinitions("Auto,Auto") };
     private readonly Border? _notes;
@@ -69,18 +70,12 @@ internal sealed class CodeView : Border, IDisposable
         _isEmphasized = activeLines.Length > 0;
         _wasEmphasized = priorLines.Length > 0;
         _marker = new LineMarker(activeLines, priorLines, element.Annotations, guidedFocus);
-        _gutter = new MarkerMargin(_marker) { Width = 12, ClipToBounds = true, IsHitTestVisible = false };
+        _gutter = new MarkerMargin(_marker) { Width = element.Annotations.IsEmpty ? 9 : 34, ClipToBounds = true, IsHitTestVisible = false };
         _editor.TextArea.LeftMargins.Add(_gutter);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
 
-        if (element.Language == CodeLanguage.CSharp)
-        {
-            var theme = new ObsidianCodeTheme();
-            var installation = _editor.InstallTextMate(theme);
-            _grammar = installation;
-            try { installation.SetGrammar(theme.CSharpScope); }
-            catch { installation.Dispose(); throw; }
-        }
+        _hasGrammar = element.Language == CodeLanguage.CSharp;
+        InstallGrammar();
 
         var stack = new StackPanel();
         stack.Children.Add(CreateHeader(element));
@@ -93,8 +88,9 @@ internal sealed class CodeView : Border, IDisposable
                 Text = "Line notes", Foreground = PlayerTheme.TextPrimary,
                 FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize, FontWeight = FontWeight.SemiBold
             });
+            int number = 0;
             foreach (var annotation in element.Annotations)
-                annotations.Children.Add(CreateAnnotation(annotation,
+                annotations.Children.Add(CreateAnnotation(annotation, ++number,
                     Intersects(annotation, activeLines), Intersects(annotation, priorLines)));
             _notes = new Border
             {
@@ -126,6 +122,25 @@ internal sealed class CodeView : Border, IDisposable
                 LayoutUpdated += RevealInitialFocus;
             }
         }
+        PlayerTheme.Changed += RefreshTheme;
+    }
+
+    private void InstallGrammar()
+    {
+        if (!_hasGrammar) return;
+        _grammar?.Dispose();
+        var theme = new ObsidianCodeTheme();
+        var installation = _editor.InstallTextMate(theme);
+        _grammar = installation;
+        try { installation.SetGrammar(theme.CSharpScope); }
+        catch { installation.Dispose(); throw; }
+    }
+
+    private void RefreshTheme()
+    {
+        InstallGrammar();
+        SetProgress(_marker.Progress);
+        _editor.TextArea.TextView.Redraw();
     }
 
     private static bool Intersects(Annotation annotation, IEnumerable<LineRange> lines) =>
@@ -192,7 +207,7 @@ internal sealed class CodeView : Border, IDisposable
         _ => PlayerTheme.Information
     };
 
-    private Control CreateAnnotation(Annotation annotation, bool emphasized, bool previouslyEmphasized)
+    private Control CreateAnnotation(Annotation annotation, int number, bool emphasized, bool previouslyEmphasized)
     {
         var category = annotation.Category switch
         {
@@ -202,7 +217,7 @@ internal sealed class CodeView : Border, IDisposable
         };
         var lineLabel = annotation.Lines.Start == annotation.Lines.End
             ? $"Line {annotation.Lines.Start}" : $"Lines {annotation.Lines.Start}-{annotation.Lines.End}";
-        var caption = $"{lineLabel} · {category}";
+        var caption = $"{number} · {lineLabel} · {category}";
         var accent = emphasized && annotation.Category == AnnotationCategory.Note
             ? PlayerTheme.Accent : AnnotationBrush(annotation.Category);
         var surface = annotation.Category switch
@@ -214,11 +229,17 @@ internal sealed class CodeView : Border, IDisposable
         var detail = new StackPanel { Spacing = PlayerTheme.SpacingXs };
         var accentBrush = new SolidColorBrush(FocusCue.ColorOf(accent));
         var surfaceBrush = new SolidColorBrush(FocusCue.ColorOf(surface));
-        detail.Children.Add(new TextBlock
+        var heading = new TextBlock
         {
             Text = caption, Foreground = accentBrush, FontFamily = _reading.FontFamily, FontSize = _reading.CaptionSize - 1,
             FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap
-        });
+        };
+        var link = new Button { Content = heading, Classes = { "quiet" }, Padding = default,
+            MinHeight = 24, HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(link, $"Go to annotation {number}, {lineLabel}");
+        ToolTip.SetTip(link, $"Reveal {lineLabel.ToLowerInvariant()} in the source");
+        link.Click += (_, _) => _editor.ScrollToLine(annotation.Lines.Start);
+        detail.Children.Add(link);
         if (annotation.Identifier is not null)
             detail.Children.Add(new SelectableTextBlock
             {
@@ -239,8 +260,7 @@ internal sealed class CodeView : Border, IDisposable
             Padding = new Thickness(PlayerTheme.SpacingMd, PlayerTheme.SpacingSm),
             Child = detail
         };
-        if (annotation.Category == AnnotationCategory.Note && emphasized != previouslyEmphasized)
-            _annotationCues.Add(new AnnotationCue(accentBrush, surfaceBrush, previouslyEmphasized));
+        _annotationCues.Add(new AnnotationCue(accentBrush, surfaceBrush, previouslyEmphasized, emphasized, annotation.Category));
         if (emphasized)
             AutomationProperties.SetHelpText(card, "Relates to highlighted source lines.");
         return card;
@@ -308,9 +328,15 @@ internal sealed class CodeView : Border, IDisposable
         _marker.Progress = Math.Clamp(progress, 0, 1);
         foreach (var cue in _annotationCues)
         {
-            var amount = cue.Previous ? 1 - _marker.Progress : _marker.Progress;
-            cue.Accent.Color = FocusCue.Mix(PlayerTheme.Information, PlayerTheme.Accent, amount);
-            cue.Surface.Color = FocusCue.Mix(PlayerTheme.NoteSurface, PlayerTheme.AccentSurface, amount);
+            var amount = (cue.Previous ? 1d : 0d) + ((cue.Target ? 1d : 0d) - (cue.Previous ? 1d : 0d)) * _marker.Progress;
+            cue.Accent.Color = cue.Category == AnnotationCategory.Note
+                ? FocusCue.Mix(PlayerTheme.Information, PlayerTheme.Accent, amount) : FocusCue.ColorOf(AnnotationBrush(cue.Category));
+            cue.Surface.Color = cue.Category switch
+            {
+                AnnotationCategory.CompilerExample => FocusCue.ColorOf(PlayerTheme.ErrorSurface),
+                AnnotationCategory.RuntimeExample => FocusCue.ColorOf(PlayerTheme.WarningNoteSurface),
+                _ => FocusCue.Mix(PlayerTheme.NoteSurface, PlayerTheme.AccentSurface, amount)
+            };
         }
         if (_focusOutline is not null)
             _focusOutline.Color = FocusCue.Mix(FocusCue.PanelColor(_wasEmphasized),
@@ -321,6 +347,7 @@ internal sealed class CodeView : Border, IDisposable
 
     public void Dispose()
     {
+        PlayerTheme.Changed -= RefreshTheme;
         _editor.TextArea.TextView.VisualLinesChanged -= FitEditorHeight;
         LayoutUpdated -= RevealInitialFocus;
         _editor.TextArea.TextView.BackgroundRenderers.Remove(_marker);
@@ -339,7 +366,7 @@ internal sealed class CodeView : Border, IDisposable
             _editor.ScrollToLine(line);
     }
 
-    private sealed record AnnotationCue(SolidColorBrush Accent, SolidColorBrush Surface, bool Previous);
+    private sealed record AnnotationCue(SolidColorBrush Accent, SolidColorBrush Surface, bool Previous, bool Target, AnnotationCategory Category);
 
     private sealed class LineMarker : IBackgroundRenderer
     {
@@ -347,7 +374,7 @@ internal sealed class CodeView : Border, IDisposable
         private readonly HashSet<int> _previous;
         private readonly Dictionary<int, AnnotationCategory> _annotations;
         private readonly bool _guidedFocus;
-        private readonly Color _accent = ((ISolidColorBrush)PlayerTheme.Accent).Color;
+        private readonly Dictionary<int, string> _numbers = [];
         public bool HasChange => !_target.SetEquals(_previous);
         public double Progress { get; set; } = 1;
         public KnownLayer Layer => KnownLayer.Background;
@@ -359,11 +386,18 @@ internal sealed class CodeView : Border, IDisposable
             _target = Expand(ranges);
             _previous = previous is null ? _target : Expand(previous);
             _annotations = new Dictionary<int, AnnotationCategory>();
+            int number = 0;
             foreach (var annotation in annotations)
+            {
+                number++;
                 foreach (int line in Enumerable.Range(annotation.Lines.Start, annotation.Lines.End - annotation.Lines.Start + 1))
+                {
                     // Prefer a semantic example marker if multiple annotations share a line.
                     if (!_annotations.TryGetValue(line, out var existing) || annotation.Category > existing)
                         _annotations[line] = annotation.Category;
+                    _numbers[line] = _numbers.TryGetValue(line, out var old) ? old.EndsWith('+') ? old : old + "+" : number.ToString();
+                }
+            }
         }
 
         private static HashSet<int> Expand(IEnumerable<LineRange> ranges) =>
@@ -380,8 +414,7 @@ internal sealed class CodeView : Border, IDisposable
         public IBrush? AnnotationAt(int line) =>
             _annotations.TryGetValue(line, out var category) ? AnnotationBrush(category) : null;
 
-        public IBrush AccentAt(double opacity) =>
-            new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * opacity), _accent.R, _accent.G, _accent.B));
+        public string? NumberAt(int line) => _numbers.GetValueOrDefault(line);
 
         public void Draw(TextView view, DrawingContext drawing)
         {
@@ -393,8 +426,9 @@ internal sealed class CodeView : Border, IDisposable
                 var amount = EmphasisAt(visual.FirstDocumentLine.LineNumber);
                 if (amount <= 0) continue;
                 var y = visual.VisualTop - view.ScrollOffset.Y;
-                drawing.DrawRectangle(AccentAt((_guidedFocus ? 0.24 : 0.15) * amount), null,
-                    new Rect(0, y, view.Bounds.Width, visual.Height));
+                double targetOpacity = PlayerTheme.IsLight ? (_guidedFocus ? 0.14 : 0.10) : (_guidedFocus ? 0.24 : 0.18);
+                using var opacity = drawing.PushOpacity(targetOpacity * amount);
+                drawing.DrawRectangle(PlayerTheme.Accent, null, new Rect(0, y, view.Bounds.Width, visual.Height));
             }
         }
     }
@@ -429,9 +463,17 @@ internal sealed class CodeView : Border, IDisposable
                 var y = visual.VisualTop - view.ScrollOffset.Y;
                 var amount = marker.EmphasisAt(line);
                 if (amount > 0)
-                    context.DrawRectangle(marker.AccentAt(amount), null, new Rect(9, y, 3, visual.Height));
-                if (marker.AnnotationAt(line) is { } annotation)
-                    context.DrawEllipse(annotation, null, new Point(4, y + Math.Min(view.DefaultLineHeight, visual.Height) / 2), 2, 2);
+                {
+                    using var opacity = context.PushOpacity(amount);
+                    context.DrawRectangle(PlayerTheme.Accent, null, new Rect(Math.Max(0, Bounds.Width - 3), y, 3, visual.Height));
+                }
+                if (marker.AnnotationAt(line) is { } annotation && marker.NumberAt(line) is { } number)
+                {
+                    var text = new FormattedText(number, System.Globalization.CultureInfo.CurrentUICulture,
+                        FlowDirection.LeftToRight, new Typeface(PlayerTheme.CodeFont), 10,
+                        amount > 0 ? PlayerTheme.Accent : annotation);
+                    context.DrawText(text, new Point(2, y + Math.Max(0, (view.DefaultLineHeight - text.Height) / 2)));
+                }
             }
         }
     }

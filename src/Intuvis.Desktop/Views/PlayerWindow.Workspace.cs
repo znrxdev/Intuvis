@@ -95,6 +95,8 @@ internal sealed partial class PlayerWindow
         _explorerScrim.PointerPressed += (_, e) => { e.Handled = true; CloseExplorerOverlay(); };
         Grid.SetColumn(_explorerScrim, 1);
         Grid.SetColumn(_reading, 1);
+        Grid.SetColumn(_workspaceAmbient, 1);
+        _workspaceBody.Children.Add(_workspaceAmbient);
         _workspaceBody.Children.Add(_reading);
         _workspaceBody.Children.Add(_explorerScrim);
         _workspaceBody.Children.Add(_explorerPane);

@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Avalonia.Styling;
 using AvaloniaEdit;
 using Intuvis.Core;
 using Intuvis.Desktop.Import;
@@ -30,7 +31,11 @@ internal sealed partial class PlayerWindow : Window
     internal PlayerWindow(StartupRequest startup, AnimationPreferences preferences)
     {
         _preferences = preferences;
+        ApplyThemePreference();
+        ActualThemeVariantChanged += (_, _) => PlayerTheme.SetLight(ActualThemeVariant == ThemeVariant.Light);
+        Activated += (_, _) => { if (!SemanticMotionAllowed) _view?.StopAndSettle(); };
         BuildWindow();
+        ConfigureAmbientMotion();
         UpdateSessionControls(null);
         AddHandler(KeyDownEvent, OnPlayerKeyDown, RoutingStrategies.Tunnel);
 
@@ -45,6 +50,8 @@ internal sealed partial class PlayerWindow : Window
             CancelImport();
             _view?.Dispose();
             _view = null;
+            _ambientClock?.Dispose();
+            _workspaceAmbient.Dispose();
         };
     }
 
@@ -168,6 +175,7 @@ internal sealed partial class PlayerWindow : Window
         _refocusFlyout?.Hide();
         _view = view;
         _session = candidate;
+        _ambientClock?.SetGrids(view.Grids);
         UpdateSessionControls(candidate);
         view.UpdateViewport(_reading.Bounds.Height, _immersive);
         try { view.Start(); }
@@ -203,7 +211,7 @@ internal sealed partial class PlayerWindow : Window
         _view?.StopAndSettle();
         try
         {
-            ApplyView(CreatePresentationView(session.Current, previous, animate && _preferences.Enabled), session,
+            ApplyView(CreatePresentationView(session.Current, previous, animate && SemanticMotionAllowed), session,
                 preserveReadingOffset: preserveWithinSlide && previous.SlideIndex == session.SlideIndex);
             _lastTransitionFrom = animate ? previous : null;
         }
@@ -223,11 +231,13 @@ internal sealed partial class PlayerWindow : Window
         _session = null;
         _refocusFlyout?.Hide();
         _lastTransitionFrom = null;
+        _ambientClock?.SetGrids([]);
         _view?.Dispose();
         _view = null;
         _lesson.Content = null;
         _importError.IsVisible = false;
         UpdateSessionControls(null);
+        OnAmbientPreferenceChanged();
         _welcomeOpen.Focus();
     }
 
@@ -294,6 +304,22 @@ internal sealed partial class PlayerWindow : Window
 
     private PresentationView CreatePresentationView(ResolvedState state, ResolvedState? previous = null, bool animate = false) =>
         new(state, previous, animate, _preferences.Reading, _preferences.GuidedFocus);
+
+    private bool SemanticMotionAllowed => _preferences.Enabled && MotionAccessibility.AllowsAnimations;
+
+    private void ApplyThemePreference()
+    {
+        _view?.StopAndSettle();
+        var variant = _preferences.Theme switch
+        {
+            ThemePreference.Light => ThemeVariant.Light,
+            ThemePreference.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
+        if (Application.Current is { } app) app.RequestedThemeVariant = variant;
+        RequestedThemeVariant = variant;
+        PlayerTheme.SetLight(ActualThemeVariant == ThemeVariant.Light);
+    }
 
     private void OnReadingPreferencesChanged()
     {

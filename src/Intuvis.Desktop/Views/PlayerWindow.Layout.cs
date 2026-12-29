@@ -42,6 +42,7 @@ internal sealed partial class PlayerWindow
     };
     private readonly ContentControl _lesson = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel _page = new() { Spacing = PlayerTheme.SpacingSm };
+    private readonly Grid _lessonStage = new();
     private readonly Button _closePresentation = IconButton("Close presentation", "close-document");
     private readonly ScrollViewer _reading = new()
     {
@@ -83,7 +84,11 @@ internal sealed partial class PlayerWindow
         _welcome.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         _welcome.VerticalContentAlignment = VerticalAlignment.Stretch;
         _reading.Content = BuildLesson();
-        _reading.SizeChanged += (_, _) => _view?.UpdateViewport(_reading.Bounds.Height, _immersive);
+        _reading.SizeChanged += (_, _) =>
+        {
+            UpdateReadingStage();
+            _view?.UpdateViewport(_reading.Bounds.Height, _immersive);
+        };
         stage.Children.Add(_welcome);
         stage.Children.Add(BuildWorkspace());
         Grid.SetRow(stage, 2);
@@ -168,7 +173,7 @@ internal sealed partial class PlayerWindow
         title.Text = "Settings";
         var toggle = new ToggleSwitch
         {
-            Content = "Presentation animations", IsChecked = _preferences.Enabled,
+            Content = "Semantic motion", IsChecked = _preferences.Enabled,
             OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize
         };
         AutomationProperties.SetName(toggle, "Presentation animations");
@@ -184,14 +189,54 @@ internal sealed partial class PlayerWindow
         };
         var settings = new StackPanel { Width = 320, Spacing = PlayerTheme.SpacingSm };
         settings.Children.Add(title);
+        var theme = new ComboBox { ItemsSource = Enum.GetNames<ThemePreference>(),
+            SelectedIndex = (int)_preferences.Theme, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(theme, "Theme");
+        var themeLabel = Label(PlayerTheme.ControlSize, PlayerTheme.TextPrimary, FontWeight.SemiBold);
+        themeLabel.Text = "Theme";
+        settings.Children.Add(themeLabel);
+        settings.Children.Add(theme);
+        theme.SelectionChanged += (_, _) =>
+        {
+            if (theme.SelectedIndex < 0) return;
+            result.IsVisible = !_preferences.TrySetTheme((ThemePreference)theme.SelectedIndex, out var error);
+            result.Text = error;
+            ApplyThemePreference();
+        };
         settings.Children.Add(toggle);
+        var ambient = new ToggleSwitch { Content = "Diagram ambience", IsChecked = _preferences.AmbientEnabled,
+            OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize };
+        AutomationProperties.SetName(ambient, "Ambient motion");
+        ToolTip.SetTip(ambient, "Slow diagram background wave. Follows system reduced-motion settings.");
+        ambient.Click += (_, _) =>
+        {
+            result.IsVisible = !_preferences.TrySetAmbientEnabled(ambient.IsChecked == true, out var error);
+            result.Text = error;
+            OnAmbientPreferenceChanged();
+        };
+        settings.Children.Add(ambient);
+        var workspaceAmbient = new ToggleSwitch { Content = "Workspace ambience", IsChecked = _preferences.WorkspaceAmbientEnabled,
+            OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize };
+        AutomationProperties.SetName(workspaceAmbient, "Workspace ambience");
+        ToolTip.SetTip(workspaceAmbient, "Very slow background light in the reading area.");
+        workspaceAmbient.Click += (_, _) =>
+        {
+            result.IsVisible = !_preferences.TrySetWorkspaceAmbientEnabled(workspaceAmbient.IsChecked == true, out var error);
+            result.Text = error;
+            OnAmbientPreferenceChanged();
+        };
+        settings.Children.Add(workspaceAmbient);
         BuildReadingSettings(settings, result);
         settings.Children.Add(result);
-        return new Flyout
+        var scroll = new ScrollViewer { Content = settings, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(0, 0, 10, 0) };
+        var flyout = new Flyout
         {
-            Content = settings, Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = scroll, Placement = PlacementMode.BottomEdgeAlignedRight,
             VerticalOffset = PlayerTheme.SpacingXs, FlyoutPresenterClasses = { "player-settings" }
         };
+        flyout.Opening += (_, _) => scroll.MaxHeight = Math.Max(240, ClientSize.Height - 104);
+        return flyout;
     }
 
     private Control BuildWelcome()
@@ -247,7 +292,8 @@ internal sealed partial class PlayerWindow
         AutomationProperties.SetHeadingLevel(_slideTitle, 1);
         _page.Children.Add(_slideTitle);
         _page.Children.Add(_lesson);
-        return _page;
+        _lessonStage.Children.Add(_page);
+        return _lessonStage;
     }
 
     private Control BuildFooter()
@@ -350,5 +396,21 @@ internal sealed partial class PlayerWindow
         _page.HorizontalAlignment = metrics.Center ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         _page.Margin = new Thickness(metrics.Padding, metrics.Spacing, metrics.Padding, metrics.Padding);
         _page.Spacing = metrics.Spacing;
+        UpdateReadingStage();
+    }
+
+    private void UpdateReadingStage()
+    {
+        double height = _reading.Bounds.Height;
+        if (height <= 0 || _session is not { } session) return;
+        // Center self-contained pages within the available height. Multi-step
+        // pages retain a stable top anchor as their authored content appears.
+        bool center = session.Current.Slide.Steps.Length == 1 && (_immersive || height >= 680);
+        _lessonStage.MinHeight = center ? height : 0;
+        _page.VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Top;
+        var margin = _page.Margin;
+        double top = _immersive && !center ? Math.Clamp(height * 0.055, 20, 48) :
+            AdaptiveLearningLayout.ForSlide(session.Current.Slide, _preferences.Reading, _immersive).Spacing;
+        _page.Margin = new Thickness(margin.Left, top, margin.Right, margin.Bottom);
     }
 }

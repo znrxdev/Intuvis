@@ -14,8 +14,10 @@ namespace Intuvis.Desktop.Visual;
 
 /// <summary>
 /// Obsidian Violet's host-owned visual vocabulary. Presentation data cannot override these tokens.
-/// The same immutable brushes are available as named Avalonia resources and typed C# properties.
+/// The same shared brushes are available as named Avalonia resources and typed C# properties.
 /// </summary>
+public enum ThemePreference { System, Light, Dark }
+
 public static class PlayerTheme
 {
     public static IBrush Canvas { get; } = Brush("#0C0E14");
@@ -51,7 +53,7 @@ public static class PlayerTheme
     public static IBrush Border => BorderSubtle;
     public static IBrush Text => TextPrimary;
     public static IBrush Muted => TextSecondary;
-    public static IBrush AccentForeground => Canvas;
+    public static IBrush AccentForeground { get; } = Brush("#0C0E14");
     public static IBrush Focus => Accent;
 
     // These are bundled assets, not Windows-installed fonts or network URLs.
@@ -84,10 +86,10 @@ public static class PlayerTheme
     public const double SplitMinRegionWidth = 320;
 
     // Host-owned durations: never supplied by a presentation document.
-    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(240);
-    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(180);
-    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(180);
-    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(260);
+    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(360);
+    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(440);
+    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(440);
+    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(620);
     public static TimeSpan InteractionDuration { get; } = TimeSpan.FromMilliseconds(120);
 
     /// <summary>
@@ -105,22 +107,8 @@ public static class PlayerTheme
             {
                 DensityStyle = DensityStyle.Compact
             };
-            fluent.Palettes[ThemeVariant.Dark] = new ColorPaletteResources
-            {
-                Accent = ColorOf(Accent),
-                RegionColor = ColorOf(Canvas),
-                ErrorText = ColorOf(Error),
-                BaseHigh = ColorOf(TextPrimary),
-                BaseMediumHigh = ColorOf(TextSecondary),
-                BaseMedium = ColorOf(TextMuted),
-                BaseMediumLow = ColorOf(BorderStrong),
-                BaseLow = ColorOf(BorderSubtle),
-                AltHigh = ColorOf(Canvas),
-                AltMediumHigh = ColorOf(Surface),
-                AltMedium = ColorOf(SurfaceElevated),
-                AltMediumLow = ColorOf(SurfaceInteractive),
-                AltLow = ColorOf(BorderSubtle)
-            };
+            fluent.Palettes[ThemeVariant.Dark] = BuildFluentPalette(false);
+            fluent.Palettes[ThemeVariant.Light] = BuildFluentPalette(true);
             app.Styles.Add(fluent);
         }
 
@@ -129,6 +117,65 @@ public static class PlayerTheme
 
         RegisterTokens(app);
         RegisterControlStyles(app);
+    }
+
+    public static bool IsLight { get; private set; }
+    public static event Action? Changed;
+
+    private static readonly (IBrush Brush, string Dark, string Light)[] Palette = [
+        (Canvas, "#0C0E14", "#F6F5FB"),
+        (Surface, "#141720", "#FFFFFF"),
+        (SurfaceElevated, "#1A1E29", "#EEECF5"),
+        (SurfaceInteractive, "#202431", "#E7E3F0"),
+        (BorderSubtle, "#292D3A", "#DDD9E8"),
+        (BorderStrong, "#373D4B", "#B8B1CA"),
+        (Accent, "#B3A3FF", "#6C4BC1"),
+        (AccentSecondary, "#A99AF9", "#6545B7"),
+        (AccentSurface, "#25223C", "#E9E0FA"),
+        (TextPrimary, "#E8EAF2", "#252334"),
+        (TextSecondary, "#959BAC", "#545166"),
+        (TextMuted, "#858DA1", "#676477"),
+        (Success, "#83D5BF", "#166B56"),
+        (Warning, "#EBCB8B", "#79500C"),
+        (Error, "#F38BA8", "#A32649"),
+        (Information, "#A9D5FF", "#235E8D"),
+        (CodeSurface, "#10131B", "#FBFAFE"),
+        (AccentHover, "#C4B5FD", "#6545B7"),
+        (ErrorSurface, "#39242D", "#FCE6EB"),
+        (ErrorPressed, "#442736", "#F5CFD9"),
+        (OverlayScrim, "#AA0C0E14", "#88605D72"),
+        (DiagramCanvas, "#121421", "#F2F0F8"),
+        (DiagramGrid, "#4A4761", "#9E92BC"),
+        (DiagramHalo, "#2DB3A3FF", "#306C4BC1"),
+        (NoteSurface, "#192631", "#E1EDF8"),
+        (WarningNoteSurface, "#2A261F", "#F6EDDB"),
+        (AccentForeground, "#0C0E14", "#FFFFFF"),
+    ];
+
+    public static void SetLight(bool light)
+    {
+        if (IsLight == light) return;
+        IsLight = light;
+        foreach (var (brush, dark, ivory) in Palette)
+            ((SolidColorBrush)brush).Color = Color.Parse(light ? ivory : dark);
+        Changed?.Invoke();
+    }
+
+    private static ColorPaletteResources BuildFluentPalette(bool light)
+    {
+        Color Pick(IBrush brush)
+        {
+            var token = Palette.First(t => ReferenceEquals(t.Brush, brush));
+            return Color.Parse(light ? token.Light : token.Dark);
+        }
+        return new ColorPaletteResources
+        {
+            Accent = Pick(Accent), RegionColor = Pick(Canvas), ErrorText = Pick(Error),
+            BaseHigh = Pick(TextPrimary), BaseMediumHigh = Pick(TextSecondary),
+            BaseMedium = Pick(TextMuted), BaseMediumLow = Pick(BorderStrong), BaseLow = Pick(BorderSubtle),
+            AltHigh = Pick(Canvas), AltMediumHigh = Pick(Surface), AltMedium = Pick(SurfaceElevated),
+            AltMediumLow = Pick(SurfaceInteractive), AltLow = Pick(BorderSubtle)
+        };
     }
 
     private static void RegisterTokens(Application app)
@@ -426,6 +473,6 @@ public static class PlayerTheme
     }
 
     private static Color ColorOf(IBrush brush) => ((ISolidColorBrush)brush).Color;
-    private static IBrush Brush(string value) => new ImmutableSolidColorBrush(Color.Parse(value));
+    private static IBrush Brush(string value) => new SolidColorBrush(Color.Parse(value));
 }
 

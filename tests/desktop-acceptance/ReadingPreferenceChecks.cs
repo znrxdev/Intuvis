@@ -38,6 +38,8 @@ internal static class ReadingPreferenceChecks
             var legacy = Load();
             Check(!(bool)Read(legacy, "Enabled") && Equals(Read(legacy, "Reading"), defaultReading) &&
                 !(bool)Read(legacy, "GuidedFocus"), "legacy settings preserve the animation choice");
+            Check(!(bool)Read(legacy, "AmbientEnabled") && !(bool)Read(legacy, "WorkspaceAmbientEnabled") && Read(legacy, "Theme").ToString() == "Dark",
+                "legacy reduced animation preference also initializes ambient off and preserves Obsidian");
 
             var alternate = NewProfile("AtkinsonHyperlegible", "Immersive");
             Check(Set(legacy, "TrySetReadingProfile", alternate) &&
@@ -94,6 +96,12 @@ internal static class ReadingPreferenceChecks
         Pump();
 
         var content = (Control)flyout.Content!;
+        var theme = content.GetVisualDescendants().OfType<ComboBox>()
+            .Single(control => AutomationProperties.GetName(control) == "Theme");
+        var ambient = content.GetVisualDescendants().OfType<ToggleSwitch>()
+            .Single(control => AutomationProperties.GetName(control) == "Ambient motion");
+        var workspaceAmbient = content.GetVisualDescendants().OfType<ToggleSwitch>()
+            .Single(control => AutomationProperties.GetName(control) == "Workspace ambience");
         var font = content.GetVisualDescendants().OfType<ComboBox>()
             .Single(control => AutomationProperties.GetName(control) == "Reading font");
         var density = content.GetVisualDescendants().OfType<ComboBox>()
@@ -105,9 +113,38 @@ internal static class ReadingPreferenceChecks
         var previewText = (TextBlock)preview.Child!;
         int originalFont = font.SelectedIndex;
         int originalDensity = density.SelectedIndex;
+        int originalTheme = theme.SelectedIndex;
+        bool? originalAmbient = ambient.IsChecked;
+        bool? originalWorkspaceAmbient = workspaceAmbient.IsChecked;
         bool? originalGuided = guided.IsChecked;
         try
         {
+            var priorView = lesson.Content;
+            var priorEditor = lesson.GetVisualDescendants().OfType<TextEditor>().Single();
+            theme.SelectedIndex = 1;
+            Pump();
+            Check(ReferenceEquals(priorView, lesson.Content) && ReferenceEquals(priorEditor,
+                lesson.GetVisualDescendants().OfType<TextEditor>().Single()) &&
+                window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light &&
+                (session.SlideIndex, session.StepIndex) == position,
+                "Ivory switches live without replacing source, lesson or position");
+            var savedTheme = readPreferences();
+            Check(savedTheme.GetType().GetProperty("Theme")!.GetValue(savedTheme)!.ToString() == "Light",
+                "theme selection survives a fresh preference load");
+            ambient.IsChecked = true;
+            ambient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var savedMotion = readPreferences();
+            Check((bool)savedMotion.GetType().GetProperty("AmbientEnabled")!.GetValue(savedMotion)! &&
+                !(bool)savedMotion.GetType().GetProperty("Enabled")!.GetValue(savedMotion)!,
+                "ambient can be enabled independently of semantic motion");
+            ambient.IsChecked = false;
+            ambient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            workspaceAmbient.IsChecked = true;
+            workspaceAmbient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var savedWorkspace = readPreferences();
+            Check((bool)savedWorkspace.GetType().GetProperty("WorkspaceAmbientEnabled")!.GetValue(savedWorkspace)! &&
+                !(bool)savedWorkspace.GetType().GetProperty("AmbientEnabled")!.GetValue(savedWorkspace)!,
+                "workspace motion persists independently of diagram ambience");
             font.SelectedIndex = 1; // Atkinson Hyperlegible
             density.SelectedIndex = 2; // Immersive
             Pump();
@@ -131,6 +168,11 @@ internal static class ReadingPreferenceChecks
         }
         finally
         {
+            theme.SelectedIndex = originalTheme;
+            ambient.IsChecked = originalAmbient;
+            ambient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            workspaceAmbient.IsChecked = originalWorkspaceAmbient;
+            workspaceAmbient.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             font.SelectedIndex = originalFont;
             density.SelectedIndex = originalDensity;
             guided.IsChecked = originalGuided;

@@ -91,7 +91,7 @@ internal sealed partial class PlayerWindow
         }
 
         var replay = ActionButton("Replay last transition", "quiet");
-        replay.IsEnabled = _preferences.Enabled && _lastTransitionFrom is not null;
+        replay.IsEnabled = SemanticMotionAllowed && _lastTransitionFrom is not null;
         ToolTip.SetTip(replay, "Replay the previous adjacent transition without changing the selected step");
         replay.Click += (_, _) =>
         {
@@ -134,7 +134,7 @@ internal sealed partial class PlayerWindow
 
     private void ReplayLastTransition()
     {
-        if (!_preferences.Enabled || _session is not { } session || _lastTransitionFrom is not { } previous) return;
+        if (!SemanticMotionAllowed || _session is not { } session || _lastTransitionFrom is not { } previous) return;
         try
         {
             ApplyView(CreatePresentationView(session.Current, previous, animate: true), session, preserveReadingOffset: true);

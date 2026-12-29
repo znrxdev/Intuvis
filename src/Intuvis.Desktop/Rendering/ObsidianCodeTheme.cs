@@ -17,25 +17,26 @@ internal sealed class ObsidianCodeTheme : IRegistryOptions
 
     public ObsidianCodeTheme()
     {
+        string Tone(string dark, string light) => PlayerTheme.IsLight ? light : dark;
         var json = $$"""
         {
-          "name": "Intuvis Obsidian Violet",
+          "name": "{{(PlayerTheme.IsLight ? "Intuvis Ivory Violet" : "Intuvis Obsidian Violet")}}",
           "colors": {
             "editor.background": "{{Hex(PlayerTheme.CodeSurface)}}",
-            "editor.foreground": "#D6DBE7",
+            "editor.foreground": "{{Tone("#D6DBE7", "#29263B")}}",
             "editorLineNumber.foreground": "{{Hex(PlayerTheme.TextMuted)}}",
             "editor.selectionBackground": "{{Hex(PlayerTheme.AccentSurface)}}"
           },
           "tokenColors": [
-            { "settings": { "foreground": "#D6DBE7" } },
-            { "scope": "comment, punctuation.definition.comment", "settings": { "foreground": "#858DA1", "fontStyle": "italic" } },
-            { "scope": "keyword, storage, storage.modifier, storage.type", "settings": { "foreground": "#C4B5FD" } },
-            { "scope": "entity.name.type, entity.name.class, entity.name.struct, entity.name.interface, support.type, support.class", "settings": { "foreground": "#83D5BF" } },
-            { "scope": "string, punctuation.definition.string", "settings": { "foreground": "#A8D8A0" } },
-            { "scope": "constant.numeric", "settings": { "foreground": "#EBCB8B" } },
-            { "scope": "entity.name.function, support.function, meta.function-call variable.function", "settings": { "foreground": "#A9D5FF" } },
-            { "scope": "constant.language", "settings": { "foreground": "#C4B5FD" } },
-            { "scope": "invalid", "settings": { "foreground": "#F38BA8" } }
+            { "settings": { "foreground": "{{Tone("#D6DBE7", "#29263B")}}" } },
+            { "scope": "comment, punctuation.definition.comment", "settings": { "foreground": "{{Tone("#A3A9BA", "#626077")}}", "fontStyle": "italic" } },
+            { "scope": "keyword, storage, storage.modifier, storage.type", "settings": { "foreground": "{{Tone("#C4B5FD", "#6846B4")}}" } },
+            { "scope": "entity.name.type, entity.name.class, entity.name.struct, entity.name.interface, support.type, support.class", "settings": { "foreground": "{{Tone("#83D5BF", "#1C7060")}}" } },
+            { "scope": "string, punctuation.definition.string", "settings": { "foreground": "{{Tone("#A8D8A0", "#317042")}}" } },
+            { "scope": "constant.numeric", "settings": { "foreground": "{{Tone("#EBCB8B", "#85550D")}}" } },
+            { "scope": "entity.name.function, support.function, meta.function-call variable.function", "settings": { "foreground": "{{Tone("#A9D5FF", "#255E95")}}" } },
+            { "scope": "constant.language", "settings": { "foreground": "{{Tone("#C4B5FD", "#6846B4")}}" } },
+            { "scope": "invalid", "settings": { "foreground": "{{Tone("#F38BA8", "#A32649")}}" } }
           ]
         }
         """;

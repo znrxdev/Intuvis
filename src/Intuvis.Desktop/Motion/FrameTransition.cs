@@ -43,7 +43,7 @@ internal sealed class FrameTransition : IDisposable
 
         int generation = _generation;
         IsRunning = true;
-        var clock = Stopwatch.StartNew();
+        var clock = new Stopwatch();
         _setProgress(0);
 
         // Callbacks cannot be removed from the native queue. Generations ensure
@@ -58,6 +58,9 @@ internal sealed class FrameTransition : IDisposable
                 return;
             }
 
+            // The first callback follows attachment and initial layout. Starting
+            // the elapsed clock before that frame can consume the whole effect.
+            if (!clock.IsRunning) clock.Start();
             double elapsed = clock.Elapsed.TotalMilliseconds / _duration.TotalMilliseconds;
             double t = Math.Clamp(elapsed, 0, 1);
             if (t >= 1)
@@ -69,8 +72,7 @@ internal sealed class FrameTransition : IDisposable
 
             // A restrained ease-out responds quickly and lands at zero velocity.
             // Every concurrent effect receives exactly the same bounded scalar.
-            double remaining = 1 - t;
-            _setProgress(1 - remaining * remaining * (1 + 0.5 * t));
+            _setProgress(t * t * (3 - 2 * t));
             if (!_disposed && IsRunning && generation == _generation)
             {
                 _owner.InvalidateVisual(); // Finite native sampling even for identical snapshots.

@@ -1,9 +1,12 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Intuvis.Core;
 
@@ -85,6 +88,12 @@ internal static class AdaptiveLayoutChecks
                 "tall immersive viewport shows more of a long code element");
             Check(editor.TextArea.TextView.ScrollOffset.Y > 0,
                 "guided focus reveals an authored line beyond the initial code viewport");
+            var jump = source.GetVisualDescendants().OfType<Button>().Single(button =>
+                AutomationProperties.GetName(button) == "Go to annotation 1, Line 1");
+            jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            Check(editor.TextArea.TextView.ScrollOffset.Y < 1 && editor.Text == code.Source,
+                "annotation heading reveals its authored source line without changing code");
             update.Invoke(source, [260d, false]);
             Pump();
             Check(editor.Height < largeHeight, "reducing available height reduces the code scroll budget");
@@ -105,6 +114,17 @@ internal static class AdaptiveLayoutChecks
         viewport.Measure(new Size(200, double.PositiveInfinity));
         Check(viewbox.Width >= 400 * 0.72 && viewbox.Height == viewbox.Width / 2,
             "narrow diagram retains its readable scale and coordinate ratio");
+
+        var tallViewport = (Control)Activator.CreateInstance(viewportType, Instance, null,
+            [new Border { Width = 600, Height = 500 }, 600d, 500d, profile], null)!;
+        var updateTall = viewportType.GetMethod("UpdateViewport", Instance)!;
+        var maximum = viewportType.GetProperty("MaximumWidth")!;
+        updateTall.Invoke(tallViewport, [1000d, true]);
+        double alone = (double)maximum.GetValue(tallViewport)!;
+        viewportType.GetProperty("ExplanationReserve")!.SetValue(tallViewport, 400d);
+        updateTall.Invoke(tallViewport, [1000d, true]);
+        Check((double)maximum.GetValue(tallViewport)! < alone,
+            "a tall diagram reserves available height for authored explanation in its stack");
     }
 
     private static T Field<T>(object owner, string field) =>
