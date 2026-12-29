@@ -4,9 +4,9 @@
 
 ## Overview
 
-Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.1** build. Presentation documents continue to use **`schemaVersion: 1`**.
+Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.2** build. Presentation documents continue to use **`schemaVersion: 1`**.
 
-The Cognitive Learning Experience experiment adds optional Guided Focus, Refocus (Ctrl+R), a choice of reading font and presentation density, and content-aware layouts. The experiment uses its own preferences under `%LOCALAPPDATA%\Intuvis.Cognitive`. Its learning outcomes remain a subject for personal evaluation. See the [research](docs/research/COGNITIVE-LEARNING-RESEARCH.md), [design](docs/COGNITIVE-EXPERIENCE-DESIGN.md), [adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) and [evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md).
+The Cognitive Learning Experience experiment adds optional Guided Focus, Refocus (Ctrl+R), reading profiles, content-aware layouts, Ivory Violet and independent ambient and semantic motion. See the [theme and motion refinement](docs/IVORY-VIOLET-AND-MOTION.md). The experiment uses its own preferences under `%LOCALAPPDATA%\Intuvis.Cognitive`. Its learning outcomes remain a subject for personal evaluation. See the [research](docs/research/COGNITIVE-LEARNING-RESEARCH.md), [design](docs/COGNITIVE-EXPERIENCE-DESIGN.md), [adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) and [evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md).
 
 ## Origin and Design Philosophy
 
@@ -35,7 +35,7 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 - Bounded declarative stack/split composition, adaptive reflow and diagram-local coordinates.
 - Full-state progressive steps with reversible navigation and exact state restoration.
 - Authored compiler-error and runtime-exception examples, not actual compiler/debugger output.
-- Renderer-owned slide/reveal/highlight transitions and diagram movement; persistent animation toggle.
+- Renderer-owned slide/reveal/highlight transitions and diagram movement, with independent persistent semantic, diagram ambience and workspace ambience preferences.
 - Formal Draft 2020-12 schema, semantic validator, sample lessons and English authoring documentation.
 - Obsidian Violet learning workspace with a welcome view, collapsible slide explorer, interactive step timeline, compact settings and immersive mode.
 

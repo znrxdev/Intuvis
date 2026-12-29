@@ -1,5 +1,40 @@
 # Obsidian Violet visual acceptance
 
+## Ivory Violet, motion and workspace ambience
+
+Comparison starts at `f552589`. The baseline Release build, 152 Core tests, 49 schema checks and 59 desktop checks passed. The baseline and revision were exercised on actual Win32 windows in an inactive private desktop. Capture used `PrintWindow` and Windows software-rendered Avalonia surfaces. Screenshots are the original native window rasters, with popup surfaces composited at their native window coordinates. The contact sheets use only crops or resizing of those captures.
+
+| Scenario | Evidence and result |
+| --- | --- |
+| Before and after | [Baseline at 1440 × 840](visual-acceptance/ivory-motion/01-stable-trace.png), [Obsidian](visual-acceptance/ivory-motion/02-obsidian-trace.png), [Ivory](visual-acceptance/ivory-motion/03-ivory-trace.png). The authored state is unchanged. |
+| Theme and controls | [Ivory settings](visual-acceptance/ivory-motion/04-settings.png), [Refocus](visual-acceptance/ivory-motion/05-refocus.png). System, Dark and Light were selected in the native flyout with the existing lesson view and reading offset retained. |
+| Guided Focus and annotations | [Guided Focus at 1280 × 720](visual-acceptance/ivory-motion/06-guided-1280.png), [lateral notes at 1920 × 1080](visual-acceptance/ivory-motion/07-lateral-1920.png). Source and note identifiers agree. Related line ranges remain clickable. |
+| Unrelated lesson | [Maximized water cycle](visual-acceptance/ivory-motion/08-water.png). Diagram and explanation remain in authored order. |
+| Minimum window | [Ivory after scroll](visual-acceptance/ivory-motion/09-minimum.png), [Settings scrolled](visual-acceptance/ivory-motion/10-minimum-settings.png). Actual minimum client size was 540 × 467 DIPs for the requested 540 × 460 DIPs. |
+| Immersive workspace background | [Obsidian](visual-acceptance/ivory-motion/11-workspace-dark.png), [Ivory](visual-acceptance/ivory-motion/12-workspace-ivory.png). The broad violet and cool washes remain behind the reading content and independent of the diagram grid. |
+
+### Motion evidence and measurements
+
+The [semantic frame sequence](visual-acceptance/ivory-motion/13-semantic-frames.png) shows the authored cursor moving from x=192 to x=352, with intermediate positions sampled from the actual rendered state. In the comparison, the baseline had reached 96.5 percent at 247 ms and was settled at the next capture. The revised view measured approximately 18 percent at 251 ms, 69 percent at 471 ms and 99.6 percent at 678 ms. Capturing frames adds overhead, and these wall-clock observations include view attachment, callback scheduling and window capture. They do not establish a presented frame rate.
+
+The [diagram ambience sequence](visual-acceptance/ivory-motion/14-diagram-ambient-frames.png) isolates several successive samples in each theme. Comparing the first and last captured frames with the workspace effect disabled, 1,338 pixels changed within the Ivory grid and 1,330 within the Obsidian grid. Maximum RGB channel deltas were 23 and 11 respectively. No pixels outside the diagram canvas changed. Two captures with both ambient effects off were identical. Native selection and minimization checks confirmed independent semantic and ambient controls and grid suspension when scrolled out of the viewport.
+
+The [workspace ambience sequence](visual-acceptance/ivory-motion/15-workspace-ambient-frames.png) and [sampled preview](visual-acceptance/ivory-motion/workspace-sampled.gif) show actual frames with diagram ambience disabled. The preview uses about one-second sample intervals. In the 1920 × 1080 immersive capture, RGB differences between the first and final samples were bounded to the reading area, with maximum deltas of 7 levels in Dark and 3 in Light. The native shared clock moved to its 100 ms interval with only workspace ambience enabled. With both ambient choices off or the window minimized, it stopped.
+
+Whole-process CPU time and managed allocations were sampled in a settled trace without screenshots during each 2.4-second interval. Software-renderer results varied across passes. Diagram ambience alone used about 172–766 ms CPU and 0.40 MB allocated bytes, compared with about 156–219 ms CPU and zero measured managed allocations when both ambient effects were off. Workspace ambience alone at 1920 × 1080 used about 563 ms CPU and 0.14 MB allocations. These measurements include the native renderer, UI thread, process background work and framework allocations. No hardware renderer timing, display synchronization or 280 Hz measurement was obtained. The workspace animation uses compositor opacity on two retained layers and the lower cadence to reduce this overhead. Both effects can be switched off separately.
+
+### Correction passes
+
+- The earlier 260 ms ease-out left too little time to notice the transition. The new 620 ms diagram budget begins at the first animation callback and distributes motion through a cubic ease-in and ease-out.
+- The first Ivory palette had insufficient contrast for the active note and tokens over the line highlight. A deeper accent, dark code-comment adjustment and theme-specific line fill improved the calculated contrast of the tested pairs.
+- The first settings popup was tall and its selector met the scroll thumb at the minimum window size. A bounded scroll surface and right inset preserve access to all choices, including Guided Focus and separately switchable ambience.
+- The tall diagrams now receive a height budget that reserves room for adjacent authored explanation. Short single-step content in large windows is centered in the reading stage. The first four personal iterator slides were reviewed separately, including the comparison, deferred execution and state machine.
+- The workspace initially had a flat canvas behind the content. Two independent, very slow fixed-position washes provide visual depth and are controlled separately from diagram ambience. The native dark and light samples show the treatment with both foreground and footer geometry retained.
+
+### Regression and publication
+
+The Release build has zero warnings and errors. The Core suite passed 152 tests, independent schema verification passed 49 assertions and desktop acceptance passed 66 checks. Both official lessons and the three personal lessons were loaded on Windows, including every authored slide and step. A repeat native pass with workspace ambience also verified stopping the clock when the lesson closes. The personal lesson originals have matching before and after hashes and their screenshots remain in the local review folder. The experimental framework-dependent Windows x64 output is published separately at `Intuvis-output/cognitive-learning-experience/win-x64-cognitive.2`. No schema, Core model or official lesson data changed. Further verification of the physical monitor, GPU path, cross-monitor DPI, assistive technology and personal learning outcomes remains open. [Design and architecture](IVORY-VIOLET-AND-MOTION.md)
+
 ## Cognitive Learning Experience
 
 The comparison build is stable v0.1.0 at `c33d4571ee2acaa09af5c5f3bf35758c642fb7f3`. The baseline passed the Release build, 152 Core tests, 49 independent schema assertions and 32 desktop checks. Both versions were reviewed on an inactive private Win32 desktop using actual Windows application windows, Avalonia's Windows software renderer and `PrintWindow`. The popup comparisons include the native popup surface at its window coordinates. Windows display settings were left in place.

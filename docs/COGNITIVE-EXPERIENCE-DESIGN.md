@@ -2,6 +2,8 @@
 
 Intuvis is experimenting with learner-controlled attention and context recovery. The stable v0.1.0 prototype provides the comparison condition. This branch keeps the Obsidian Violet workspace, reversible session, offline architecture and v1 presentation documents.
 
+The follow-up experiment adds a complementary light theme, separate ambient motion, stronger semantic timing, annotation navigation and height-aware composition. See [Ivory Violet and motion](IVORY-VIOLET-AND-MOTION.md).
+
 ## Design decisions
 
 | Decision | Rationale and evidence | Evaluation |

@@ -35,6 +35,8 @@ Intuvis separates application actions, presentation context and the learning wor
 
 The muted token is lighter than the initial palette to improve gutter and metadata legibility. Semantic annotations pair their color with a line number and a written category. Active diagram nodes combine a brighter outline, a translucent halo, a stronger label weight and a small corner dot where the node has room.
 
+The complementary Ivory Violet palette, token contrasts and independent motion architecture are documented in [Ivory Violet and motion](IVORY-VIOLET-AND-MOTION.md).
+
 ## Type and spacing
 
 Inter is bundled for the interface and is the default lesson font. JetBrains Mono is bundled for source and annotation identifiers. The experimental reading profile can use Atkinson Hyperlegible, IBM Plex Sans or Source Sans 3 for lesson content. All font licenses ship with the app. The table describes the default Comfortable density. See the [reading profiles](COGNITIVE-EXPERIENCE-DESIGN.md#reading-preferences-and-adaptive-layout).
@@ -60,7 +62,7 @@ The welcome view centers the Intuvis mark, tagline and import actions. During a 
 
 The footer's bar tracks slide position. The step timeline connects numbered targets with short rules, uses a violet outline for the current step and tints the steps before it. Longer timelines scroll horizontally and keep the selected step in view. Single-step slides retain the count without showing a redundant target. **Continue** advances within a slide, **Next slide** crosses a slide boundary, and **Complete** marks the terminal state. Previous and Restart allow review.
 
-The settings flyout hosts the animation toggle, reading font and density with a live preview, Guided Focus and preference save feedback. Refocus opens from the context bar or Ctrl+R and presents the authored slide context and emphasized targets. Immersive mode frees the explorer width and expands the media budget while keeping the exit control, lesson context and footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
+The settings flyout hosts System, Light and Dark theme preference, independent semantic and ambient toggles, reading font and density with a live preview, Guided Focus and preference save feedback. Refocus opens from the context bar or Ctrl+R and presents the authored slide context and emphasized targets. Immersive mode frees the explorer width and expands the media budget while keeping the exit control, lesson context and footer. It preserves the selected state and restores the docked explorer preference on exit. The reading region keeps its scroll position when its dimensions allow it. Real import or player errors appear above the reading area in a dismissible notice.
 
 ## Code and diagrams
 
@@ -82,7 +84,7 @@ Diagram viewports scale uniformly within the available width and height, with a 
 
 ## Motion
 
-Incoming slide fade, reveal and emphasis have 240 ms, 180 ms and 180 ms time budgets. Diagram motion has a 260 ms budget. When effects share a view, the longest applicable budget drives a single eased progress value. Nodes, connector endpoints and arrowheads derive from the same interpolated rectangles on each frame.
+Incoming slide fade, reveal and emphasis have 360 ms, 440 ms and 440 ms time budgets. Diagram motion has a 620 ms budget. The optional nine-second ambient wave is rendered by a separate visible grid layer and controlled independently. When effects share a view, the longest applicable budget drives a single eased progress value. Nodes, connector endpoints and arrowheads derive from the same interpolated rectangles on each frame.
 
 The player requests native animation frames only while an effect runs. The selected document state takes effect immediately. Navigation, replacement, resize reflow and disabling motion cancel or settle the previous effect. A direct jump to a different slide or a non-adjacent step renders the chosen state immediately. Adjacent step selections can use the same transition as Continue and Previous. Sidebar collapse and timeline selection provide immediate feedback. Settings can turn presentation motion off and persists the choice outside the lesson.
 

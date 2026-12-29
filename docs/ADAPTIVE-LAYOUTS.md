@@ -36,7 +36,7 @@ The editor preserves the source text and line indices when wrapping. Its height 
 
 ## Diagram scaling
 
-The authored logical viewport remains authoritative. The viewbox scales nodes, labels, connectors and arrows together. The minimum scale is 72 percent, after which narrow slots permit horizontal scrolling. Extra width can enlarge a diagram up to 118 percent, 135 percent or 150 percent of its logical width in Compact, Comfortable or Immersive density, respectively. Immersive window mode adds 15 percentage points. The available reading height also limits the enlarged diagram to approximately 63 percent, or 72 percent in immersive window mode. The readable scale floor wins for exceptionally tall authored graphs; the page remains scrollable.
+The authored logical viewport remains authoritative. The viewbox scales nodes, labels, connectors and arrows together. The minimum scale is 72 percent, after which narrow slots permit horizontal scrolling. Extra width can enlarge a diagram up to 118 percent, 135 percent or 150 percent of its logical width in Compact, Comfortable or Immersive density, respectively. Immersive window mode adds 15 percentage points. The available reading height also limits the enlarged diagram to approximately 61 percent, or 68 percent in immersive window mode. The host reserves panel chrome and an estimated share for visible prose in the same authored stack. The readable scale floor wins for exceptionally tall authored graphs; the page remains scrollable.
 
 The description stays attached beneath its diagram. Diagram and text remain independent authored elements; the renderer does not infer a state value, relation or caption from surrounding text. Dense graph overlap and very large authored coordinate systems remain matters for the document's composition.
 
@@ -46,9 +46,11 @@ Existing code-line, annotation and diagram-node emphasis already refers to the s
 
 Guided Focus strengthens the line highlight and adds a quiet outline to code or diagram panels that contain currently emphasized content. When a newly selected guided code state highlights a line beyond its initial inner viewport, the editor scrolls that line into view once. Learners retain manual scrolling afterward. All authored content stays visible and readable.
 
-Annotation surfaces transition with the source line emphasis, using the same finite frame-clock scalar as diagram transitions. Newly revealed content arrives with a shallow opacity change (80–100 percent); a slide transition uses 86–100 percent. Semantic error and warning notes keep their distinct categories and colors. Reduced-motion preference continues to place effects directly at the selected state.
+Annotation surfaces transition with the source line emphasis, using the same finite frame-clock scalar as diagram transitions. Newly revealed content arrives with a finite opacity change (38–100 percent); a slide transition uses 58–100 percent. See [motion refinement](IVORY-VIOLET-AND-MOTION.md). Semantic error and warning notes keep their distinct categories and colors. Reduced-motion preference continues to place effects directly at the selected state.
 
-Resize updates only media measurements. Switching immersive mode changes the available viewport and its width budget without moving the selected navigation coordinates. Existing split reflow, cancellation, disposal and non-adjacent direct jumps preserve exact target-state semantics.
+Tall viewports vertically center single-step compositions without forcing long content into the viewport. Multi-step sequences retain a stable top anchor. Numbered annotation gutter markers identify the same authored line ranges as clickable note headings.
+
+Resize updates media measurements and the available page stage. Switching immersive mode changes the available viewport and its width budget without moving the selected navigation coordinates. Existing split reflow, cancellation, disposal and non-adjacent direct jumps preserve exact target-state semantics.
 
 ## Verification and remaining questions
 
