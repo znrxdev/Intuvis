@@ -86,10 +86,10 @@ public static class PlayerTheme
     public const double SplitMinRegionWidth = 320;
 
     // Host-owned durations: never supplied by a presentation document.
-    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(360);
-    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(440);
-    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(440);
-    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(620);
+    public static TimeSpan SlideFadeDuration { get; } = TimeSpan.FromMilliseconds(260);
+    public static TimeSpan AppearanceDuration { get; } = TimeSpan.FromMilliseconds(300);
+    public static TimeSpan EmphasisDuration { get; } = TimeSpan.FromMilliseconds(320);
+    public static TimeSpan DiagramMotionDuration { get; } = TimeSpan.FromMilliseconds(430);
     public static TimeSpan InteractionDuration { get; } = TimeSpan.FromMilliseconds(120);
 
     /// <summary>

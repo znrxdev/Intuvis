@@ -207,7 +207,7 @@ internal sealed partial class PlayerWindow
         var ambient = new ToggleSwitch { Content = "Diagram ambience", IsChecked = _preferences.AmbientEnabled,
             OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize };
         AutomationProperties.SetName(ambient, "Ambient motion");
-        ToolTip.SetTip(ambient, "Slow diagram background wave. Follows system reduced-motion settings.");
+        ToolTip.SetTip(ambient, "A soft traveling wave across the diagram dots.");
         ambient.Click += (_, _) =>
         {
             result.IsVisible = !_preferences.TrySetAmbientEnabled(ambient.IsChecked == true, out var error);
@@ -218,7 +218,7 @@ internal sealed partial class PlayerWindow
         var workspaceAmbient = new ToggleSwitch { Content = "Workspace ambience", IsChecked = _preferences.WorkspaceAmbientEnabled,
             OnContent = "On", OffContent = "Off", FontSize = PlayerTheme.ControlSize };
         AutomationProperties.SetName(workspaceAmbient, "Workspace ambience");
-        ToolTip.SetTip(workspaceAmbient, "Very slow background light in the reading area.");
+        ToolTip.SetTip(workspaceAmbient, "Slowly changing background light in the reading area.");
         workspaceAmbient.Click += (_, _) =>
         {
             result.IsVisible = !_preferences.TrySetWorkspaceAmbientEnabled(workspaceAmbient.IsChecked == true, out var error);

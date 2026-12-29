@@ -93,12 +93,27 @@ internal static class Program
             "direct slide selection starts at its first step");
         Check(Field<bool?>(Split(), "_stacked") is false, "trace uses a wide split");
 
+        var ambience = Field<object>(window, "_ambientMotion");
+        var workspace = Field<Control>(window, "_workspaceAmbient");
+        var initialGrid = Lesson().GetVisualDescendants().Single(control => control.GetType().Name == "DiagramGridView");
+        Check(Field<bool>(workspace, "_active") && Field<bool>(initialGrid, "_active"),
+            "both compositor backgrounds start for an in-view diagram");
+        window.WindowState = WindowState.Minimized;
+        Pump();
+        Check(!Field<bool>(ambience, "_workspaceVisible") && !Field<bool>(initialGrid, "_active"),
+            "minimizing suspends both compositor backgrounds");
+        window.WindowState = WindowState.Normal;
+        Pump();
+        Check(Field<bool>(workspace, "_active") && Field<bool>(initialGrid, "_active"),
+            "restoring the window resumes the visible compositor backgrounds");
+
         var beforeMotion = Diagram();
         Click(Next());
         var moving = Diagram();
         var rectangles = Field<Dictionary<string, Rect>>(moving, "_rectangles");
         var target = Session().Current.GetNodeBounds("collection", "cursor");
         Check(!ReferenceEquals(beforeMotion, moving) && rectangles["cursor"].X != target.X, "logical state advances ahead of rendered motion");
+        Check(!Field<bool>(initialGrid, "_active"), "navigation stops the replaced diagram's compositor background");
         CheckMovingConnector(moving, (DiagramElement)Session().Current.Slide.Elements.Single(e => e.Id == "collection"), rectangles);
         CheckRoutingFallbacks(moving.GetType().Assembly);
         Click(Next());

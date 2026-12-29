@@ -70,9 +70,9 @@ internal sealed class FrameTransition : IDisposable
                 return;
             }
 
-            // A restrained ease-out responds quickly and lands at zero velocity.
-            // Every concurrent effect receives exactly the same bounded scalar.
-            _setProgress(t * t * (3 - 2 * t));
+            // Give the transition an immediate response while preserving a
+            // smooth landing. Every related cue receives the same scalar.
+            _setProgress(0.30 * t * (2 - t) + 0.70 * t * t * (3 - 2 * t));
             if (!_disposed && IsRunning && generation == _generation)
             {
                 _owner.InvalidateVisual(); // Finite native sampling even for identical snapshots.

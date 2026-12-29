@@ -50,7 +50,7 @@ internal sealed partial class PlayerWindow : Window
             CancelImport();
             _view?.Dispose();
             _view = null;
-            _ambientClock?.Dispose();
+            _ambientMotion?.Dispose();
             _workspaceAmbient.Dispose();
         };
     }
@@ -175,7 +175,7 @@ internal sealed partial class PlayerWindow : Window
         _refocusFlyout?.Hide();
         _view = view;
         _session = candidate;
-        _ambientClock?.SetGrids(view.Grids);
+        _ambientMotion?.SetGrids(view.Grids);
         UpdateSessionControls(candidate);
         view.UpdateViewport(_reading.Bounds.Height, _immersive);
         try { view.Start(); }
@@ -231,7 +231,7 @@ internal sealed partial class PlayerWindow : Window
         _session = null;
         _refocusFlyout?.Hide();
         _lastTransitionFrom = null;
-        _ambientClock?.SetGrids([]);
+        _ambientMotion?.SetGrids([]);
         _view?.Dispose();
         _view = null;
         _lesson.Content = null;
