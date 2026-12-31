@@ -59,6 +59,46 @@ internal static class ReadingPreferenceChecks
             File.Delete(path);
         }
 
+        var workspace = Directory.CreateTempSubdirectory("intuvis-settings-promotion-");
+        var currentPath = Path.Combine(workspace.FullName, "Intuvis", "settings.json");
+        var previewPath = Path.Combine(workspace.FullName, "Intuvis.Cognitive", "settings.json");
+        object LoadProfile() => preferences.GetMethod("LoadProfile", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [workspace.FullName])!;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(currentPath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(previewPath)!);
+            const string legacyJson = """{"animationsEnabled":false}""";
+            const string previewJson = """
+                {"animationsEnabled":true,"ambientEnabled":false,"workspaceAmbientEnabled":true,
+                "theme":"Light","readingFont":"AtkinsonHyperlegible","density":"Immersive","guidedFocus":true}
+                """;
+            File.WriteAllText(currentPath, legacyJson);
+            Check(!(bool)Read(LoadProfile(), "Enabled"), "upgrading without an experimental profile respects legacy motion off");
+
+            File.WriteAllText(previewPath, previewJson);
+            var migrated = LoadProfile();
+            Check((bool)Read(migrated, "Enabled") && !(bool)Read(migrated, "AmbientEnabled") &&
+                (bool)Read(migrated, "WorkspaceAmbientEnabled") && (bool)Read(migrated, "GuidedFocus") &&
+                Equals(Read(migrated, "Reading"), NewProfile("AtkinsonHyperlegible", "Immersive")) &&
+                Read(migrated, "Theme").ToString() == "Light" && File.ReadAllText(currentPath) == legacyJson,
+                "the permanent build adopts the experimental preferences with the legacy file intact until save");
+            Check(Set(migrated, "TrySetEnabled", false) && !(bool)Read(LoadProfile(), "Enabled") &&
+                File.ReadAllText(previewPath) == previewJson, "a permanent preference save takes precedence on future launches");
+
+            File.Delete(currentPath);
+            Check((bool)Read(LoadProfile(), "Enabled") && File.Exists(currentPath) && File.ReadAllText(previewPath) == previewJson,
+                "the first launch with no permanent profile creates it from the experimental settings");
+        }
+        finally
+        {
+            File.Delete(currentPath);
+            File.Delete(previewPath);
+            Directory.Delete(Path.GetDirectoryName(currentPath)!);
+            Directory.Delete(Path.GetDirectoryName(previewPath)!);
+            workspace.Delete();
+        }
+
         var compact = NewProfile("Inter", "Compact");
         var comfortable = NewProfile("Inter", "Comfortable");
         var immersive = NewProfile("Inter", "Immersive");

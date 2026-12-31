@@ -39,7 +39,7 @@ The complementary Ivory Violet palette, token contrasts and independent motion a
 
 ## Type and spacing
 
-Inter is bundled for the interface and is the default lesson font. JetBrains Mono is bundled for source and annotation identifiers. The experimental reading profile can use Atkinson Hyperlegible, IBM Plex Sans or Source Sans 3 for lesson content. All font licenses ship with the app. The table describes the default Comfortable density. See the [reading profiles](COGNITIVE-EXPERIENCE-DESIGN.md#reading-preferences-and-adaptive-layout).
+Inter is bundled for the interface and is the default lesson font. JetBrains Mono is bundled for source and annotation identifiers. The reading profile can use Atkinson Hyperlegible, IBM Plex Sans or Source Sans 3 for lesson content. All font licenses ship with the app. The table describes the default Comfortable density. See the [reading profiles](COGNITIVE-EXPERIENCE-DESIGN.md#reading-preferences-and-adaptive-layout).
 
 | Content | Size in DIPs |
 | --- | --- |

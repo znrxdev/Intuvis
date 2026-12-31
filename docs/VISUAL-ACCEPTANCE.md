@@ -1,5 +1,11 @@
 # Obsidian Violet visual acceptance
 
+## Intuvis 0.2.0 on main
+
+The accepted Cognitive Learning Experience changes are included in 0.2.0. The compositor comparisons below document the final visual behavior that was promoted from `0.2.0-cognitive.3`. The Windows per-user installer now builds 0.2.0 from `main` and keeps the `intuvis play` command. The presentation contract and the official lesson samples remain at v1.
+
+The promotion build passed 152 Core tests, 49 independent schema assertions and 74 desktop acceptance checks. Four checks cover the prototype animation preference, adoption of the experimental reading and motion settings, precedence after a permanent save and migration on first launch. [Windows installation](../README.md#install-the-stable-version-on-windows) · [Preference migration](COGNITIVE-EXPERIENCE-DESIGN.md#preferences-and-contract-boundaries)
+
 ## Compositor cadence and stronger ambience
 
 The `0.2.0-cognitive.3` pass starts at `22d0b62`. Workspace ambience previously used a 100 ms UI sampling interval and 19/23-second, low-amplitude fades. The limited color change between samples produced visible plateaus. Native Windows software-rendered sampling at a 1440 × 840 DIP client size compared the same settled enumerator trace, with each ambient layer isolated. The APNGs below interleave the captured sequences on the same time axis. Their sample intervals include window capture overhead and do not represent monitor refresh or presented frame pacing.

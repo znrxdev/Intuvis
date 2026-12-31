@@ -6,7 +6,7 @@ The second experimental build starts at f552589. Obsidian Violet, the v1 contrac
 
 ## Ivory Violet
 
-The desktop host owns all theme choices. System follows the effective native Avalonia theme; Light selects Ivory Violet and Dark selects Obsidian Violet. The default remains Dark to preserve the earlier experiment. Both explicit preferences and the independent ambient preference persist in the experimental settings file. Existing files with animations off initialize ambient off; a subsequent ambient change is independent.
+The desktop host owns all theme choices. System follows the effective native Avalonia theme. Light selects Ivory Violet and Dark selects Obsidian Violet. Dark is the default. The theme and the independent ambient preferences are stored in the [player's settings file](COGNITIVE-EXPERIENCE-DESIGN.md#preferences-and-contract-boundaries). Older files with animations off initialize ambience off, and subsequent changes apply independently.
 
 | Token | Obsidian Violet | Ivory Violet |
 | --- | --- | --- |

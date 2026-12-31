@@ -4,14 +4,14 @@ This optional comparison is intended to learn which presentation choices support
 
 ## Setup
 
-Choose two unfamiliar sections of comparable complexity, for example two C# concepts with similar amounts of code and explanation. Use the stable v0.1.0 player for one and the Cognitive Learning Experience executable for the other. Keep the JSON, window size, time of day and study environment as comparable as practical. Aim for 10–15 minutes per condition and keep the observations private.
+Choose two unfamiliar sections of comparable complexity, for example two C# concepts with similar amounts of code and explanation. Use the v0.1.0 baseline for one and the v0.2.0 player for the other. Keep the JSON, window size, time of day and study environment as comparable as practical. Aim for 10–15 minutes per condition and keep the observations private.
 
 Alternate which player comes first on different days. Avoid using the exact same concept immediately in both players, since the first study session changes the second. A later crossover with new but comparable topics is useful if desired.
 
 ## During and after each session
 
 1. Read at your own pace. Record the typography, density, Guided Focus and motion settings you chose.
-2. At a natural break or after a spontaneous distraction, note how easy it was to recover the current step. On the experimental player, try Refocus if it feels useful.
+2. At a natural break or after a spontaneous distraction, note how easy it was to recover the current step. On v0.2.0, try Refocus if it feels useful.
 3. Close the lesson and answer two or three content questions without looking at the source. Include a prediction about an example and an explanation in your own words.
 4. Reopen the lesson and check the accuracy of your answer. Note any missing or mistaken detail.
 5. The next day, before reviewing the lesson, repeat the short retrieval questions or explain the concept from memory. Then check the source.

@@ -11,6 +11,7 @@ namespace Intuvis.Desktop.Motion;
 internal sealed class AnimationPreferences
 {
     private const int MaxSettingsBytes = 4096;
+    private const int SettingsVersion = 1;
     private readonly string? _path;
 
     private AnimationPreferences(string? path, bool enabled, ReadingProfile? reading = null, bool guidedFocus = false, bool? ambient = null, ThemePreference theme = ThemePreference.Dark, bool? workspaceAmbient = null)
@@ -33,55 +34,71 @@ internal sealed class AnimationPreferences
 
     public static AnimationPreferences Load(string? path = null)
     {
-        // The experimental player uses its own preference file. An explicit
-        // path (including the test harness) is always isolated from both apps.
-        string? fullPath = null;
+        if (path is null)
+            return LoadProfile(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         try
         {
-            if (path is null)
-            {
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (string.IsNullOrWhiteSpace(local))
-                    return new AnimationPreferences(null, true);
-                path = Path.Combine(local, "Intuvis.Cognitive", "settings.json");
-                if (!File.Exists(path))
-                {
-                    var stable = Load(Path.Combine(local, "Intuvis", "settings.json"));
-                    return new AnimationPreferences(path, stable.Enabled);
-                }
-            }
+            string fullPath = Path.GetFullPath(path);
+            return FromSettings(fullPath, ReadSettings(fullPath));
+        }
+        catch (Exception ex) when (IsFileOrFormatError(ex))
+        {
+            return new AnimationPreferences(null, true);
+        }
+    }
 
-            fullPath = Path.GetFullPath(path);
-            if (!File.Exists(fullPath))
-                return new AnimationPreferences(fullPath, true);
+    internal static AnimationPreferences LoadProfile(string local)
+    {
+        if (string.IsNullOrWhiteSpace(local)) return new AnimationPreferences(null, true);
+        string path = Path.Combine(local, "Intuvis", "settings.json");
+        var current = ReadSettings(path);
+        if (current is { } settings && settings.TryGetProperty("settingsVersion", out var marker) &&
+            marker.ValueKind == JsonValueKind.Number && marker.TryGetInt32(out int version) && version >= SettingsVersion)
+            return FromSettings(path, settings);
 
-            using var input = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (input.Length > MaxSettingsBytes)
-                return new AnimationPreferences(fullPath, true);
+        var experimental = ReadSettings(Path.Combine(local, "Intuvis.Cognitive", "settings.json"));
+        if (experimental is null) return FromSettings(path, current);
+
+        var migrated = FromSettings(path, experimental);
+        // Create the new file once. If v0.1.0 already left a file, keep it until
+        // the learner saves a change. A simultaneous launch cannot replace it.
+        if (!File.Exists(path)) migrated.TrySave(out _, overwrite: false);
+        return migrated;
+    }
+
+    private static JsonElement? ReadSettings(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (input.Length > MaxSettingsBytes) return null;
 
             // A bounded read also handles files modified concurrently while reading.
             byte[] buffer = new byte[MaxSettingsBytes + 1];
             int length = input.ReadAtLeast(buffer, buffer.Length, false);
-            if (length > MaxSettingsBytes)
-                return new AnimationPreferences(fullPath, true);
+            if (length > MaxSettingsBytes) return null;
 
             using var document = JsonDocument.Parse(buffer.AsMemory(0, length));
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return new AnimationPreferences(fullPath, true);
-
-            var root = document.RootElement;
-            bool enabled = ReadBoolean(root, "animationsEnabled", defaultValue: true);
-            bool guidedFocus = ReadBoolean(root, "guidedFocus", defaultValue: false);
-            var font = ReadChoice(root, "readingFont", ReadingProfile.Default.Font);
-            var density = ReadChoice(root, "density", ReadingProfile.Default.Density);
-            bool ambient = ReadBoolean(root, "ambientEnabled", enabled);
-            return new AnimationPreferences(fullPath, enabled, new ReadingProfile(font, density), guidedFocus,
-                ambient, ReadChoice(root, "theme", ThemePreference.Dark), ReadBoolean(root, "workspaceAmbientEnabled", ambient));
+            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
         }
         catch (Exception ex) when (IsFileOrFormatError(ex))
         {
-            return new AnimationPreferences(fullPath, true);
+            return null;
         }
+    }
+
+    private static AnimationPreferences FromSettings(string path, JsonElement? settings)
+    {
+        if (settings is not { } root) return new AnimationPreferences(path, true);
+        bool enabled = ReadBoolean(root, "animationsEnabled", defaultValue: true);
+        bool guidedFocus = ReadBoolean(root, "guidedFocus", defaultValue: false);
+        var font = ReadChoice(root, "readingFont", ReadingProfile.Default.Font);
+        var density = ReadChoice(root, "density", ReadingProfile.Default.Density);
+        bool ambient = ReadBoolean(root, "ambientEnabled", enabled);
+        return new AnimationPreferences(path, enabled, new ReadingProfile(font, density), guidedFocus,
+            ambient, ReadChoice(root, "theme", ThemePreference.Dark), ReadBoolean(root, "workspaceAmbientEnabled", ambient));
     }
 
     public bool TrySetEnabled(bool enabled, out string? error)
@@ -126,7 +143,7 @@ internal sealed class AnimationPreferences
         return TrySave(out error);
     }
 
-    private bool TrySave(out string? error)
+    private bool TrySave(out string? error, bool overwrite = true)
     {
         error = null;
         string? temporary = null;
@@ -146,6 +163,7 @@ internal sealed class AnimationPreferences
                 ownsTemporary = true;
                 JsonSerializer.Serialize(output, new
                 {
+                    settingsVersion = SettingsVersion,
                     animationsEnabled = Enabled,
                     ambientEnabled = AmbientEnabled,
                     workspaceAmbientEnabled = WorkspaceAmbientEnabled,
@@ -156,7 +174,7 @@ internal sealed class AnimationPreferences
                 });
                 output.Flush(flushToDisk: true);
             }
-            File.Move(temporary, _path, overwrite: true);
+            File.Move(temporary, _path, overwrite);
             return true;
         }
         catch (Exception ex) when (IsFileOrFormatError(ex))

@@ -4,9 +4,9 @@
 
 ## Overview
 
-Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons in the Obsidian Violet workspace. The first functional prototype is v0.1.0 on `main`. This branch contains the experimental **0.2.0-cognitive.3** build. Presentation documents continue to use **`schemaVersion: 1`**.
+Intuvis is a personal, open-source learning engine that turns structured JSON into interactive visual lessons. **Intuvis 0.2.0** on `main` incorporates the Cognitive Learning Experience work. Presentation documents continue to use **`schemaVersion: 1`**.
 
-The Cognitive Learning Experience experiment adds optional Guided Focus, Refocus (Ctrl+R), reading profiles, content-aware layouts, Ivory Violet and independent ambient and semantic motion. See the [theme and motion refinement](docs/IVORY-VIOLET-AND-MOTION.md). The experiment uses its own preferences under `%LOCALAPPDATA%\Intuvis.Cognitive`. Its learning outcomes remain a subject for personal evaluation. See the [research](docs/research/COGNITIVE-LEARNING-RESEARCH.md), [design](docs/COGNITIVE-EXPERIENCE-DESIGN.md), [adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) and [evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md).
+The player offers Obsidian Violet and Ivory Violet, optional Guided Focus, Refocus (Ctrl+R), customizable reading profiles, adaptive layouts, and independently adjustable workspace, diagram and semantic motion. Learning outcomes remain a subject for personal evaluation. [Theme and motion](docs/IVORY-VIOLET-AND-MOTION.md) · [Research](docs/research/COGNITIVE-LEARNING-RESEARCH.md) · [Design](docs/COGNITIVE-EXPERIENCE-DESIGN.md) · [Adaptive layouts](docs/ADAPTIVE-LAYOUTS.md) · [Evaluation protocol](docs/PERSONAL-EVALUATION-PROTOCOL.md)
 
 ## Origin and Design Philosophy
 
@@ -25,7 +25,7 @@ Explore how readable text, code and diagrams can help explain complex concepts t
 1. Choose a subject and write or generate a document using the [authoring guide](docs/AUTHORING-GUIDE.md) and [v1 JSON Schema](schemas/presentation.v1.schema.json).
 2. Save the JSON locally and open it using the desktop application or its integrated play command.
 3. Choose a slide in the explorer or choose an authored step in the footer timeline. Selecting a different slide opens its first step.
-4. Use Previous, Continue, Next slide and Restart to review the lesson. Left and Right also work while focus is on the reading area or player actions. Turn off presentation animations in Settings whenever preferred.
+4. Use Previous, Continue, Next slide and Restart to review the lesson. Left and Right also work while focus is on the reading area or player actions. Use Settings to choose a theme, reading profile and motion preferences.
 5. Enter immersive mode from the top bar or with F11. Press Escape to restore the workspace without losing your place.
 
 ## Implemented capabilities
@@ -45,13 +45,15 @@ C# 14, .NET 10, Avalonia UI, AvaloniaEdit/TextMate (local C# grammar), and Syste
 
 ## Install the stable version on Windows
 
-Run the per-user installer from the stable `main` checkout with PowerShell 7 on Windows x64. It uses the .NET 10 SDK or a compatible newer SDK. The published application requires the .NET 10 x64 Runtime. For this experimental branch, use the separate publication command in Build and verify and launch that executable by its full path to keep the stable CLI installation available.
+Run the per-user installer from the `main` checkout with PowerShell 7 on Windows x64. The installer uses the .NET 10 SDK or a compatible newer SDK. The published application uses the .NET 10 x64 Runtime.
 
 ```powershell
 .\scripts\Install-Intuvis.ps1
 ```
 
 The installer publishes to `%LOCALAPPDATA%\Programs\Intuvis` and adds that folder once to the current user's PATH. It uses the same location for updates. Close Intuvis before reinstalling. The installer retains the previous installation in a sibling `Intuvis.backup-<id>` folder.
+
+Preferences are stored under `%LOCALAPPDATA%\Intuvis`. On upgrade, 0.2.0 adopts existing Cognitive Learning Experience preferences, including theme, font and motion, until a 0.2.0 preference file takes precedence. [Preference migration](docs/COGNITIVE-EXPERIENCE-DESIGN.md#preferences-and-contract-boundaries)
 
 Open a fresh CMD or PowerShell from Windows after installation. An already running terminal or a new tab in an existing terminal host may still have its original environment. Restart that host if it still reports that the command is missing.
 
@@ -89,13 +91,13 @@ dotnet run --project src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release --no-
 To produce a local framework-dependent Windows x64 application:
 
 ```powershell
-dotnet publish src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release -r win-x64 --self-contained false -o ./artifacts/cognitive-learning-experience/win-x64
+dotnet publish src/Intuvis.Desktop/Intuvis.Desktop.csproj -c Release -r win-x64 --self-contained false -o ./artifacts/win-x64
 ```
 
 From the repository root in Windows CMD:
 
 ```cmd
-artifacts\cognitive-learning-experience\win-x64\Intuvis.exe play "%CD%\samples\enumerators.json"
+artifacts\win-x64\Intuvis.exe play "%CD%\samples\enumerators.json"
 ```
 
 Independent JSON Schema checks use Python. Follow the setup and run instructions for the [schema parity suite](tests/schema-parity/README.md).

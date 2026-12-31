@@ -1,6 +1,6 @@
 # Cognitive Learning Experience
 
-Intuvis is experimenting with learner-controlled attention and context recovery. The stable v0.1.0 prototype provides the comparison condition. This branch keeps the Obsidian Violet workspace, reversible session, offline architecture and v1 presentation documents.
+Intuvis 0.2.0 incorporates the learner-controlled attention and context recovery features evaluated in Cognitive Learning Experience. The v0.1.0 prototype provides the comparison condition. The player keeps the Obsidian Violet workspace, reversible session, offline architecture and v1 presentation documents.
 
 The follow-up experiment adds a complementary light theme, separate ambient motion, stronger semantic timing, annotation navigation and height-aware composition. See [Ivory Violet and motion](IVORY-VIOLET-AND-MOTION.md).
 
@@ -53,9 +53,9 @@ The three alternative families are provided by their original distributors under
 
 The adaptive layout inspects element kinds and the authored composition tree to decide reasonable width and internal spacing. The renderer preserves layout leaf order and explicit stack and split semantics. Wide views can place annotations beside their code, and diagrams may gain usable space with bounded uniform scaling. See [Adaptive layouts](ADAPTIVE-LAYOUTS.md).
 
-## Boundaries and experimental isolation
+## Preferences and contract boundaries
 
-The experimental executable uses `%LOCALAPPDATA%\Intuvis.Cognitive\settings.json` for reading, density, Guided Focus and animation preferences. On its first run it reads the stable animation preference if available and keeps its own defaults for the new settings. Writes use a bounded, atomic replacement in the experimental location. The executable can be launched by full path with the existing `play` syntax alongside the stable installation. The stable command on PATH continues to launch v0.1.0.
+The installed 0.2.0 player uses `%LOCALAPPDATA%\Intuvis\settings.json` for theme, reading, density, Guided Focus and the three motion choices. It adopts valid settings from `%LOCALAPPDATA%\Intuvis.Cognitive\settings.json` while its own file is absent or still uses the prototype format. If its own file is absent, the player creates it from the adopted settings. With an existing v0.1.0 file, the next preference change saves the adopted profile in the newer format. A current profile then takes precedence on subsequent launches. Existing profile files remain readable by the corresponding earlier players. With only a v0.1.0 profile, its animation choice seeds the three motion preferences. Writes use bounded, atomic replacement.
 
 The current contract supports simultaneous emphasis on multiple elements but has no explicit relationship identifier linking a particular code range to a particular diagram node. Guided Focus can synchronize a shared cue for the whole authored step; it cannot know a one-to-one relationship within a multi-target step. A future optional relationship or objective field would need review of authoring burden, validation and version compatibility before approval. No schema extension is needed for this iteration.
 
